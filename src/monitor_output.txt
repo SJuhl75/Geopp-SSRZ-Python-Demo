@@ -1,0 +1,130 @@
+[*] Connecting to NTRIP server at localhost:2102...
+[✓] Connected! Receiving messages on /SSRZ-SSR
+
+======================================================================
+RTCM3 MESSAGE MONITOR - Press Ctrl+C to stop
+======================================================================
+
+[   19.9s] MT4093: Unknown (4093)            (  7 bytes)
+[   24.3s] MT1057: GPS Orbit                 (131 bytes)
+[   24.3s] MT1058: GPS Clock                 ( 80 bytes)
+[   24.3s] MT1059: GPS Code Bias             ( 23 bytes)
+[   24.3s] MT1060: GPS Orbit+Clock           (117 bytes)
+[   24.3s] MT1061: GPS URA                   ( 24 bytes)
+[   24.3s] MT1062: GPS HR-Clock              ( 44 bytes)
+[   24.3s] MT1063: GLONASS Orbit             ( 81 bytes)
+[   24.3s] MT1064: GLONASS Clock             ( 38 bytes)
+[   24.3s] MT1065: GLONASS Code Bias         ( 22 bytes)
+[   24.3s] MT1066: GLONASS Orbit+Clock       (102 bytes)
+[   24.3s] MT1067: GLONASS URA               ( 19 bytes)
+[   24.3s] MT1068: GLONASS HR-Clock          ( 27 bytes)
+[   24.3s] MT1240: Galileo Orbit             ( 98 bytes)
+[   24.3s] MT1241: Galileo Clock             ( 44 bytes)
+[   24.3s] MT1242: Galileo Code Bias         ( 24 bytes)
+[   24.3s] MT1243: Galileo Orbit+Clock       (124 bytes)
+[   24.3s] MT1244: Galileo URA               ( 21 bytes)
+[   24.3s] MT1245: Galileo HR-Clock          ( 30 bytes)
+[   24.3s] MT1258: BeiDou Orbit              (148 bytes)
+[   24.3s] MT1259: BeiDou Clock              ( 62 bytes)
+[   24.3s] MT1260: BeiDou Code Bias          ( 30 bytes)
+[   24.3s] MT1261: BeiDou Orbit+Clock        (191 bytes)
+[   24.3s] MT1262: BeiDou URA                ( 25 bytes)
+[   24.3s] MT1263: BeiDou HR-Clock           ( 40 bytes)
+[   24.3s] MT  11: GPS Phase Bias            ( 28 bytes)
+[   24.3s] MT  12: Galileo Phase Bias        ( 24 bytes)
+[   24.3s] MT  14: BeiDou Phase Bias         ( 30 bytes)
+[   29.8s] MT1261: BeiDou Orbit+Clock        (191 bytes)
+[   29.8s] MT1262: BeiDou URA                ( 25 bytes)
+[   29.8s] MT1263: BeiDou HR-Clock           ( 40 bytes)
+[   29.8s] MT  11: GPS Phase Bias            ( 28 bytes)
+[   29.8s] MT  12: Galileo Phase Bias        ( 24 bytes)
+[   29.8s] MT  14: BeiDou Phase Bias         ( 30 bytes)
+[   35.4s] MT4093: Unknown (4093)            (  7 bytes)
+[   35.4s] MT1058: GPS Clock                 ( 80 bytes)
+[   35.4s] MT1059: GPS Code Bias             ( 23 bytes)
+[   35.4s] MT1060: GPS Orbit+Clock           (117 bytes)
+[   35.4s] MT1061: GPS URA                   ( 24 bytes)
+[   35.4s] MT1062: GPS HR-Clock              ( 44 bytes)
+[   35.4s] MT1063: GLONASS Orbit             ( 81 bytes)
+[   35.4s] MT1064: GLONASS Clock             ( 38 bytes)
+[   35.4s] MT1065: GLONASS Code Bias         ( 22 bytes)
+[   35.4s] MT1066: GLONASS Orbit+Clock       (102 bytes)
+[   35.4s] MT1067: GLONASS URA               ( 19 bytes)
+[   35.4s] MT1068: GLONASS HR-Clock          ( 27 bytes)
+[   35.4s] MT1240: Galileo Orbit             ( 98 bytes)
+[   35.4s] MT1241: Galileo Clock             ( 44 bytes)
+[   35.4s] MT1242: Galileo Code Bias         ( 24 bytes)
+[   35.4s] MT1243: Galileo Orbit+Clock       (124 bytes)
+[!] Server disconnected
+
+======================================================================
+MESSAGE STATISTICS
+======================================================================
+
+Total messages received: 5527
+Elapsed time: 1161.6s
+Message rate: 4.76 msg/s
+
+----------------------------------------------------------------------
+RX DATA AVAILABILITY
+----------------------------------------------------------------------
+RX: ORBIT✓ CLOCK✓ CB✓ URA✓ HRCLOCK✓ PBIAS✓ STEC✗ TROPO✗
+
+Legend:
+  ORBIT = Orbit corrections present
+  CLOCK = Clock corrections present
+  CB = Code Bias corrections present
+  URA = User Range Accuracy indicators present
+  HRCLOCK = High-Rate Clock corrections present
+  PBIAS = Phase Bias corrections present
+  STEC = Slant TEC (ionospheric) available [NOT used by RTKLIB]
+  TROPO = Tropospheric slant range available [NOT used by RTKLIB]
+
+----------------------------------------------------------------------
+Message Type Breakdown:
+----------------------------------------------------------------------
+  Type Name                              Count      Bytes
+----------------------------------------------------------------------
+MT1057 GPS Orbit                           126      16506
+MT1058 GPS Clock                           204      16320
+MT1059 GPS Code Bias                       204       4692
+MT1060 GPS Orbit+Clock                     204      23868
+MT1061 GPS URA                             204       4896
+MT1062 GPS HR-Clock                        205       9020
+  GPS subtotal: 1147 messages, ~75302 bytes
+MT1063 GLONASS Orbit                       205      16605
+MT1064 GLONASS Clock                       205       7790
+MT1065 GLONASS Code Bias                   205       4510
+MT1066 GLONASS Orbit+Clock                 206      21012
+MT1067 GLONASS URA                         206       3914
+MT1068 GLONASS HR-Clock                    207       5589
+  GLONASS subtotal: 1234 messages, ~59420 bytes
+MT1240 Galileo Orbit                       205      20090
+MT1241 Galileo Clock                       206       9064
+MT1242 Galileo Code Bias                   206       4944
+MT1243 Galileo Orbit+Clock                 210      26040
+MT1244 Galileo URA                         210       4410
+MT1245 Galileo HR-Clock                    213       6390
+  Galileo subtotal: 1250 messages, ~70938 bytes
+MT1258 BeiDou Orbit                        211      34815
+MT1259 BeiDou Clock                        201      13668
+MT1260 BeiDou Code Bias                    205       6560
+MT1261 BeiDou Orbit+Clock                  193      41109
+MT1262 BeiDou URA                          196       5292
+MT1263 BeiDou HR-Clock                     192       8448
+  BeiDou subtotal: 1198 messages, ~109892 bytes
+----------------------------------------------------------------------
+Total estimated bytes: 315552
+
+Recent Messages (last 10):
+----------------------------------------------------------------------
+  MT1245: Galileo HR-Clock          ( 30 bytes, 4.2s ago)
+  MT1258: BeiDou Orbit              (165 bytes, 4.2s ago)
+  MT1259: BeiDou Clock              ( 68 bytes, 4.2s ago)
+  MT1260: BeiDou Code Bias          ( 32 bytes, 4.2s ago)
+  MT1261: BeiDou Orbit+Clock        (213 bytes, 4.2s ago)
+  MT1262: BeiDou URA                ( 27 bytes, 4.2s ago)
+  MT1263: BeiDou HR-Clock           ( 44 bytes, 4.2s ago)
+  MT  11: GPS Phase Bias            ( 28 bytes, 4.2s ago)
+  MT  12: Galileo Phase Bias        ( 24 bytes, 4.2s ago)
+  MT  14: BeiDou Phase Bias         ( 32 bytes, 4.2s ago)

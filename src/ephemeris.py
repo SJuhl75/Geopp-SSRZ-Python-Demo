@@ -530,6 +530,10 @@ class Orbit:
             )
             if np.size(state) > 6:
                 state = state[-1, :]  # last integration time
+                # BUG FIX: state from propagate_state is in meters (scaled by 1e3)
+                # Convert back to kilometers: [x,y,z] in km, [vx,vy,vz] in km/s
+                state[0:3] = state[0:3] / 1e3  # Position: meters -> kilometers
+                state[3:6] = state[3:6] / 1e3  # Velocity: m/s -> km/s
             else:
                 pass
 
@@ -611,6 +615,10 @@ class Orbit:
           ION ITM 2011, San Diego (ION, Virginia 2011) pp. 565–
           576
         """
+        
+        # Validate ephemeris has valid semi-major axis
+        if kepler.root_a <= 0:
+            raise ValueError(f"Invalid ephemeris: root_a={kepler.root_a} (expected > 0)")
 
         if (self.gnss == "G") | (self.gnss == "J"):
             F = trafo.Constants().F_gps

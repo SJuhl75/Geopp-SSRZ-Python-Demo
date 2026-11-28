@@ -1,0 +1,34 @@
+BKG BRDC Broadcast Ephemeris Summary
+============================================================
+Generated: 2026-01-17T04:47:53.816746
+Source: https://igs.bkg.bund.de/root_ftp/NTRIP/BRDC/brdc_last.rnx.Z
+Updated: Every 15 minutes (24-hour sliding window)
+
+Latest Ephemeris: 2026-01-17 04:00:00 UTC
+Earliest Ephemeris: 2026-01-16 03:30:00 UTC
+
+GPS:
+  PRNs (31): G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11, G12, G13, G14, G15, G16, G17, G18, G19, G21, G22, G23, G24, G25, G26, G27, G28, G29, G30, G31, G32
+
+GLONASS:
+  PRNs (26): R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R26, R27
+
+Galileo:
+  PRNs (27): E2, E3, E4, E5, E6, E7, E8, E9, E10, E11, E12, E13, E14, E15, E18, E19, E21, E23, E25, E26, E27, E29, E30, E31, E33, E34, E36
+
+BeiDou:
+  PRNs (49): C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C13, C14, C16, C19, C20, C21, C22, C23, C24, C25, C26, C27, C28, C29, C30, C32, C33, C34, C35, C36, C37, C38, C39, C40, C41, C42, C43, C44, C45, C46, C47, C48, C49, C50, C59, C60, C62
+
+============================================================
+Total PRNs: 133
+
+EPHEMERIS VALIDITY REFERENCE:
+------------------------------------------------------------
+GPS:     ~4 hours from issue time
+GLONASS: ~4 hours from issue time
+Galileo: ~2.5 hours from issue time
+BeiDou:  ~3 hours from issue time
+
+Latest ephemeris issue time: 2026-01-17 04:00:00 UTC
+Expected validity: ~2-4 hours from this timestamp
+============================================================

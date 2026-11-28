@@ -1,0 +1,17 @@
+BKG EUREF Ephemeris Data Summary
+==================================================
+Generated: 2026-01-17T04:15:59.370519
+Source: BKG EUREF/KARL High-Rate RINEX
+
+GPS:
+  No data available
+
+GLONASS:
+  No data available
+
+Galileo:
+  No data available
+
+BeiDou:
+  No data available
+

@@ -291,6 +291,42 @@ def zdf020(msg, unpacked_bits):
     return [md_tag, zdf020_bits]
 
 
+def zdf250(msg, unpacked_bits):
+    """SSRZ Years since 2023 (5 bits, unsigned)
+    YEAR = 2023 + zdf250
+    """
+    bits2unpack = unpacked_bits + 'u5'
+    years_offset = bitstruct.unpack(bits2unpack, msg)[-1]
+    return [years_offset, bits2unpack]
+
+
+def zdf251(msg, unpacked_bits):
+    """SSRZ Month (4 bits, unsigned)
+    MONTH = zdf251 + 1
+    """
+    bits2unpack = unpacked_bits + 'u4'
+    month_code = bitstruct.unpack(bits2unpack, msg)[-1]
+    return [month_code, bits2unpack]
+
+
+def zdf252(msg, unpacked_bits):
+    """SSRZ Leap seconds until change (4 bits, signed)
+    Range: -7 to +7
+    """
+    bits2unpack = unpacked_bits + 's4'
+    leap_seconds = bitstruct.unpack(bits2unpack, msg)[-1]
+    return [leap_seconds, bits2unpack]
+
+
+def zdf254(msg, unpacked_bits):
+    """SSRZ Leap second change delta (2 bits, signed)
+    Range: -1, 0, +1
+    """
+    bits2unpack = unpacked_bits + 's2'
+    leap_change = bitstruct.unpack(bits2unpack, msg)[-1]
+    return [leap_change, bits2unpack]
+
+
 def zdf021(msg, unpacked_bits):
     """ Size of specific SSRZ Metadata Message Block
     """

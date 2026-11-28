@@ -1,0 +1,32 @@
+[Unit]
+Description=USB GNSS Stream Monitor (str2str auto-reconnect)
+After=network.target
+Documentation=man:usb_stream_monitor.py(1)
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/DEV/Geopp-SSRZ-Python-Demo
+
+# Modify these paths to match your setup
+ExecStart=/usr/bin/python3 /home/%i/DEV/Geopp-SSRZ-Python-Demo/src/usb_stream_monitor.py \
+  --usb-id 1546:01a8 \
+  --device /dev/ttyACM0 \
+  --str2str-cmd "%h/DEV/RTKLIB/app/consapp/str2str/gcc/str2str -c %h/DEV/Geopp-SSRZ-Python-Demo/m8t_5hz_usb.cmd -in serial://serial/by-id/usb-u-blox_AG_-_www.u-blox.com_u-blox_GNSS_receiver-if00:115200:8:n:1:off#ubx" \
+  --log-file /tmp/str2str_monitor.log
+
+# Restart policy
+Restart=on-failure
+RestartSec=10
+
+# Keep restarting even if it crashes repeatedly
+StartLimitBurst=0
+StartLimitIntervalSec=0
+
+# Standard output/error
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=str2str-monitor
+
+[Install]
+WantedBy=multi-user.target

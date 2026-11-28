@@ -23,7 +23,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 import numpy as np
-
+import sys
 
 def do_bil_int(N, x1, x2, q1, q2):
     """ Bilinear Interpolation
@@ -124,16 +124,51 @@ class Interpolator2D:
                                         for g in self.grid]
                                        for c in self.coords])
 
-    def IDW(self, coords):
+    def IDW(self, coords, debug=False):
         self.coords = coords
         self.compute_distances()
         weights = 1.0 / np.power(self.distances, 2)
         # check if closest grid point has valid data
         maxWeightIndex = np.argmax(weights)
+        
+        # DEBUG: Shape mismatch investigation (controlled by debug flag)
+        if debug:
+            print(f"[IDW-DEBUG] Grid points: n={self.n}, values per point: l={self.ll}", file=sys.stderr, flush=True)
+            print(f"[IDW-DEBUG] Query points (coords): shape={self.coords.shape}", file=sys.stderr, flush=True)
+            print(f"[IDW-DEBUG] Distances shape: {self.distances.shape}", file=sys.stderr, flush=True)
+            print(f"[IDW-DEBUG] Weights shape: {weights.shape}", file=sys.stderr, flush=True)
+            print(f"[IDW-DEBUG] Values shape: {self.values.shape}", file=sys.stderr, flush=True)
+            print(f"[IDW-DEBUG] Weights transposed shape: {np.transpose(weights).shape}", file=sys.stderr, flush=True)
+            
+            # Count valid vs NaN values
+            n_valid = np.sum(~np.isnan(self.values))
+            n_nan = np.sum(np.isnan(self.values))
+            print(f"[IDW-DEBUG] Data validity: {n_valid} valid values, {n_nan} NaN values", file=sys.stderr, flush=True)
+            if n_nan > 0:
+                print(f"[IDW-DEBUG] NaN EFFECT: np.nansum will EXCLUDE NaN values from weighted average, giving more weight to valid data", file=sys.stderr, flush=True)
+        
         if np.isinf(weights).any():
             # The interpolated value is one of the grid points
             # Here, we assume that the point to interpolate is one
+            if debug:
+                print(f"[IDW-DEBUG] Using inf weight case, maxWeightIndex={maxWeightIndex}", file=sys.stderr, flush=True)
             self.results = self.values[maxWeightIndex][0]
         else:
-            self.results = (np.nansum(np.transpose(weights) * self.values) /
-                            np.nansum(weights))
+            # DEBUG: Before multiplication
+            if debug:
+                print(f"[IDW-DEBUG] About to multiply: transpose(weights) {np.transpose(weights).shape} * values {self.values.shape}", file=sys.stderr, flush=True)
+            # Handle shape mismatch by using appropriate axis
+            if len(weights.shape) == 2 and weights.shape[0] == self.n and self.values.shape[0] == self.n:
+                # Standard case: weights is (m, n) for m query points, n grid points
+                # values is (n, l) for n grid points, l value components
+                # For single query point: weights is (1, n), should multiply with (n, l)
+                self.results = (np.nansum(weights * self.values, axis=0) /
+                                np.nansum(weights, axis=0))
+                if debug:
+                    print(f"[IDW-DEBUG] Used axis-based multiplication, results shape: {self.results.shape}", file=sys.stderr, flush=True)
+            else:
+                # Fallback to original logic
+                self.results = (np.nansum(np.transpose(weights) * self.values) /
+                                np.nansum(weights))
+                if debug:
+                    print(f"[IDW-DEBUG] Used original transpose logic, results: {self.results}", file=sys.stderr, flush=True)

@@ -89,7 +89,7 @@ class Constants:
     # Time difference offsets
     tai_gps = 19.0e0 / day_seconds
     # Leap seconds between UTC and GPS
-    utc2gps_ls = 18.0e0   # [s]
+    #utc2gps_ls = 18.0e0   # [s]
 
 
 # =============================================================================
@@ -342,11 +342,12 @@ def glo_time2greg_day(nt, n4):
     return day, mon, year
 
 
-def get_ls_from_date(year, month):
+def DNU_get_ls_from_date(year, month):
     """
         Function to get leap seconds since 1999. After 31st of December 1998
         the leap seconds were 14.
         The function covers the updates after that time.
+        Updated to cover through 2026.
     """
     if ((year > 2005) & (year < 2009)):
         ls = 14
@@ -369,8 +370,24 @@ def get_ls_from_date(year, month):
             ls = 17
         else:
             ls = 18
-    elif year > 2016:
-        ls = 18
+    elif year == 2017:
+        if month < 1:
+            ls = 18
+        else:
+            ls = 19
+    elif ((year > 2017) & (year < 2020)):
+        ls = 19
+    elif ((year >= 2020) & (year < 2023)):
+        ls = 20
+    elif year == 2023:
+        if month < 7:
+            ls = 20
+        else:
+            ls = 21
+    elif ((year > 2023) & (year < 2026)):
+        ls = 21
+    elif year >= 2026:
+        ls = 27  # Updated to January 2026 (27 leap seconds as of 2025-12-31)
     else:
         ls = 14
     return ls

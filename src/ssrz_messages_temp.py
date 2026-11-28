@@ -73,37 +73,51 @@ class Corrections:
             self.rsi = None
             # gridded iono
             self.gri = None
+        elif md.md_gr is None or md.md_gr.md_block is None:
+            # Metadata not yet fully initialized
+            self.lr = None
+            self.hr = None
+            self.rsi = None
+            self.gri = None
         else:
-            # low rate
-            # create structure with timing blocks and
-            # satellite grups based on md
-            self.lr = []
-            self.rsi = []
-            self.gri = []
-            n_timing = md.md_gr.md_block.lr_md_block.n_timing
-            for ii in range(n_timing):
-                self.lr.append([])
-                # regional satellite iono
-                self.rsi.append([])
-                # gridded iono
-                self.gri.append([])
-                # satellite groups
-                n_g_lr = md.md_gr.md_block.lr_md_block.n_g_lr
-                for jj in range(n_g_lr):
-                    self.lr[ii].append([])
-                    self.rsi[ii].append([])
-                    self.gri[ii].append([])
-            # high rate
-            # create structure with timing blocks and
-            # satellite grups based on md
-            self.hr = []
-            n_timing = md.md_gr.md_block.hr_md_block.n_timing
-            for ii in range(n_timing):
-                self.hr.append([])
-                # satellite groups
-                n_g_hr = md.md_gr.md_block.hr_md_block.n_g_hr
-                for jj in range(n_g_hr):
-                    self.hr[ii].append([])
+            try:
+                # low rate
+                # create structure with timing blocks and
+                # satellite grups based on md
+                self.lr = []
+                self.rsi = []
+                self.gri = []
+                n_timing = md.md_gr.md_block.lr_md_block.n_timing
+                for ii in range(n_timing):
+                    self.lr.append([])
+                    # regional satellite iono
+                    self.rsi.append([])
+                    # gridded iono
+                    self.gri.append([])
+                    # satellite groups
+                    n_g_lr = md.md_gr.md_block.lr_md_block.n_g_lr
+                    for jj in range(n_g_lr):
+                        self.lr[ii].append([])
+                        self.rsi[ii].append([])
+                        self.gri[ii].append([])
+                # high rate
+                # create structure with timing blocks and
+                # satellite grups based on md
+                self.hr = []
+                n_timing = md.md_gr.md_block.hr_md_block.n_timing
+                for ii in range(n_timing):
+                    self.hr.append([])
+                    # satellite groups
+                    n_g_hr = md.md_gr.md_block.hr_md_block.n_g_hr
+                    for jj in range(n_g_hr):
+                        self.hr[ii].append([])
+            except (AttributeError, TypeError):
+                # Metadata structure incomplete, set to None
+                self.lr = None
+                self.hr = None
+                self.rsi = None
+                self.gri = None
+        
         # global vtec iono
         self.gvi = None
 
@@ -115,26 +129,37 @@ class Corrections:
         self.qix = None
         # time tag
         self.tt = None
+        # leap second value (single global value for all GNSS)
+        # Default to 18 (current UTC-GPS offset as of Jan 2026)
+        # Will be overwritten if ZM024 message is decoded
+        self.ls = 18
 
     def update(self, lr=None, hr=None, gvi=None, rsi=None, gri=None, grt=None,
-               rt=None, qix=None, tt=None, t_blk=None, sat_gr=None,
+               rt=None, qix=None, tt=None, ls=None, t_blk=None, sat_gr=None,
                grid_number=None):
         if lr is not None:
-            self.lr[t_blk][sat_gr] = lr
+            # Only update if low-rate structure is initialized
+            if self.lr is not None and t_blk is not None and sat_gr is not None:
+                self.lr[t_blk][sat_gr] = lr
         if hr is not None:
-            self.hr[t_blk][sat_gr] = hr
+            # Only update if high-rate structure is initialized
+            if self.hr is not None and t_blk is not None and sat_gr is not None:
+                self.hr[t_blk][sat_gr] = hr
         if gvi is not None:
             self.gvi = gvi
         if rsi is not None:
-            self.rsi[t_blk][sat_gr] = rsi
+            if self.rsi is not None and t_blk is not None and sat_gr is not None:
+                self.rsi[t_blk][sat_gr] = rsi
         if gri is not None:
-            if grid_number is None:
-                self.gri[t_blk][sat_gr] = gri
-            else:
-                try:
-                    self.gri[t_blk][sat_gr][grid_number] = gri
-                except IndexError:
-                    print("Grid index error")
+            if self.gri is not None:
+                if grid_number is None:
+                    if t_blk is not None and sat_gr is not None:
+                        self.gri[t_blk][sat_gr] = gri
+                else:
+                    try:
+                        self.gri[t_blk][sat_gr][grid_number] = gri
+                    except (IndexError, TypeError, KeyError):
+                        pass
         if grt is not None:
             if grid_number is None:
                 self.grt = grt
@@ -146,6 +171,8 @@ class Corrections:
             self.qix = qix
         if tt is not None:
             self.tt = tt
+        if ls is not None:
+            self.ls = ls  # ls is now a scalar integer, not a dict
 
     def __repr__(self):
         return "".join(['SSRZ Corrections objects: lr, hr, gvi, rsi, grt, gri, rt, ',

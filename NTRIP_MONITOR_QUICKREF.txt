@@ -1,0 +1,216 @@
+╔════════════════════════════════════════════════════════════════════════════════╗
+║              SSRZ NTRIP Server - Message Monitor Quick Reference                ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ SETUP: Three Terminal Windows
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─ Terminal 1: START SERVER ─────────────────────────────────────────────────┐
+│                                                                              │
+│  $ cd ~/DEV/Geopp-SSRZ-Python-Demo/src                                      │
+│  $ python3 main.py                                                           │
+│                                                                              │
+│  Expected output:                                                            │
+│    [NTRIP-SERVER] Starting NTRIP server on localhost:2102                   │
+│    [SSRZ-DEMO] Processing SSRZ corrections...                               │
+│    [NTRIP-SERVER] New client connected: 127.0.0.1:54321                     │
+│    [RTCM] Streaming MT1057 (orbit), MT1058 (clock)...                       │
+│                                                                              │
+│  ✓ SERVER RUNNING when you see "New client connected"                       │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Terminal 2: MONITOR MESSAGES ─────────────────────────────────────────────┐
+│                                                                              │
+│  $ cd ~/DEV/Geopp-SSRZ-Python-Demo/src                                      │
+│  $ python3 ntrip_message_monitor.py                                          │
+│                                                                              │
+│  Expected output:                                                            │
+│    [*] Connecting to NTRIP server at localhost:2102...                      │
+│    [✓] Connected! Receiving messages on /SSRZ-SSR                           │
+│                                                                              │
+│    [========================================================================] │
+│    RTCM3 MESSAGE MONITOR - Press Ctrl+C to stop                             │
+│    [========================================================================] │
+│                                                                              │
+│    [    0.5s] MT1057: GPS Orbit                 ( 64 bytes)                 │
+│    [    0.6s] MT1058: GPS Clock                 ( 42 bytes)                 │
+│    [    1.2s] MT1060: GPS Orbit+Clock           ( 58 bytes)                 │
+│    [    1.3s] MT1063: GLONASS Orbit             (  8 bytes)                 │
+│    [    2.1s] MT1064: GLONASS Clock             ( 42 bytes)                 │
+│    [    3.4s] MT1057: GPS Orbit                 ( 64 bytes)                 │
+│    ...                                                                       │
+│                                                                              │
+│  ✓ MESSAGES FLOWING when you see message lines like above                   │
+│  ✓ PRESS Ctrl+C to see statistics and verify everything is OK               │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Terminal 3: RUN RTKLIB (after verification) ──────────────────────────────┐
+│                                                                              │
+│  $ rtklib                                                                    │
+│                                                                              │
+│  In GUI:                                                                     │
+│    • Menu → Input Stream → NTRIP                                            │
+│    • Server: localhost                                                       │
+│    • Port: 2102                                                              │
+│    • Mountpoint: SSRZ-SSR                                                   │
+│    • Load Rover RINEX file                                                  │
+│    • Click Process                                                           │
+│                                                                              │
+│  ✓ POSITION SOLUTION computing when you see results                         │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ RTCM MESSAGE TYPES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GPS (MT1057-1062):
+  MT1057  GPS Orbit corrections              ← Position in space
+  MT1058  GPS Clock corrections              ← Satellite clock error
+  MT1059  GPS Code Bias                      ← Signal bias
+  MT1060  GPS Orbit+Clock (combined)         ← Both together
+  MT1061  GPS URA (uncertainty)              ← Accuracy estimate
+  MT1062  GPS High-Rate Clock                ← Fast clock updates
+
+GLONASS (MT1063-1068):
+  MT1063  GLONASS Orbit corrections
+  MT1064  GLONASS Clock corrections
+  MT1065  GLONASS Code Bias
+  MT1066  GLONASS Orbit+Clock (combined)
+  MT1067  GLONASS URA
+  MT1068  GLONASS High-Rate Clock
+
+Example message sequence:
+  [0.5s] MT1057 (orbit)  →  Satellite position correction
+  [0.6s] MT1058 (clock)  →  Clock error correction
+  [1.2s] MT1060 (both)   →  Combined (orbit + clock)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ MONITOR OPTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Capture 100 messages:
+  $ python3 ntrip_message_monitor.py --count 100
+
+Increase timeout (slow network):
+  $ python3 ntrip_message_monitor.py --timeout 30
+
+Remote server:
+  $ python3 ntrip_message_monitor.py --host 192.168.1.100 --port 2102
+
+Different mountpoint:
+  $ python3 ntrip_message_monitor.py --mountpoint GPS-ONLY
+
+Quick automated check:
+  $ python3 quick_test.py
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ VERIFICATION CHECKLIST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Before connecting RTKLIB:
+
+  ✓ Server started (main.py running in Terminal 1)
+  ✓ Monitor connected (shows "[✓] Connected!")
+  ✓ Messages flowing (see message lines appearing)
+  ✓ Multiple types (at least GPS + GLONASS)
+  ✓ Message rate > 0.5 msg/s
+  ✓ Statistics show >0 messages
+
+If all ✓ → READY FOR RTKLIB!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PROBLEM                              SOLUTION
+──────────────────────────────────────────────────────────────────────────────
+
+"Connection refused"                 → Server not running
+                                     → Start: python3 main.py (Terminal 1)
+
+"Connection timeout"                 → Server busy or unreachable
+                                     → Check: ps aux | grep main.py
+                                     → Increase: --timeout 30
+
+No messages appearing                → SSRZ stream not connected
+                                     → Check main.py stderr for [RTCM] logs
+                                     → Look for "OSR-OUT" messages
+
+Different message types than         → Check main.py RTCM_MESSAGE_TYPES
+expected                             → Modify list if needed
+
+Wrong port/host                      → Use: --host X.X.X.X --port NNNN
+                                     → Default: localhost:2102
+
+Server crashes                       → Check stderr output
+                                     → Look for Python exceptions
+                                     → Restart: python3 main.py
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ EXAMPLE SESSION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Time     Action                          Expected Output
+──────────────────────────────────────────────────────────────────────────────
+T0       Start: python3 main.py          [NTRIP-SERVER] Starting...
+
+T5       Start: ntrip_message_monitor    [*] Connecting...
+                                         [✓] Connected!
+
+T10      Monitor output                  [0.5s] MT1057: GPS Orbit
+                                         [0.6s] MT1058: GPS Clock
+                                         [1.2s] MT1063: GLONASS Orbit
+                                         ...
+
+T30      Press Ctrl+C in monitor         MESSAGE STATISTICS
+                                         Total: 40 messages
+                                         Rate: 1.33 msg/s
+
+T35      Verify statistics               ✓ 40 messages received
+                                         ✓ GPS and GLONASS present
+                                         ✓ Multiple message types
+
+T40      Start: rtklib                   RTKLIB GUI opens
+                                         Configure NTRIP input
+
+T45      Load RINEX, start process       Position solution computing
+
+T60      Monitor RTKLIB output           Solution converging
+                                         Accuracy improving over time
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STATISTICS EXAMPLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+After running for a while, Ctrl+C shows:
+
+  MESSAGE STATISTICS
+  ================================================
+  Total messages received: 156
+  Elapsed time: 82.5s
+  Message rate: 1.89 msg/s
+  
+  Message Type Breakdown:
+  MT1057 GPS Orbit                     38      2432 bytes
+  MT1058 GPS Clock                     38      1596 bytes
+  MT1060 GPS Orbit+Clock               19      1102 bytes
+    GPS subtotal: 95 messages, ~5130 bytes
+  
+  MT1063 GLONASS Orbit                 22       176 bytes
+  MT1064 GLONASS Clock                 22       924 bytes
+    GLONASS subtotal: 44 messages, ~1100 bytes
+  
+  MT1066 GLONASS Orbit+Clock           17       986 bytes
+    GLONASS subtotal: 61 messages, ~2086 bytes
+  
+  Total: 156 messages, ~7216 bytes
+
+✓ THIS IS GOOD! Server is working correctly.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For detailed documentation, see: NTRIP_MONITOR_USAGE.md

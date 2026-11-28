@@ -5,3 +5,14 @@ __pycache__/
 *.whl
 /test_data/
 .idea/
+*.log
+/log
+/src/log
+/lastrun.log
+/src/lastrun.log
+/*.rnx
+/xx
+/xxx
+/single
+/test_sizes
+*.o

@@ -1,0 +1,257 @@
+LOW SSI PROCESSING at frame #217: 2211.9ms
+[PERF] [125.4s] SLOW FRAME #217: 2212.2ms
+RX: 218 CRC: 0 ppm GP[229] eph:✓ cache:96% Metadata:✓ lrm:✓ ZM001[7] ZM002[3] ZM003[40] ZM004[26] ZM005[3] ZM006[3] ZM007[3] ZM009[15] ZM011[3] ZM012[3] ZM013[60] ZM024[3]
+[OSR-IN] [125.6s] Processing epoch: GPS week 2401, SOW 543120.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G21 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓✓      (E07 E10 E11 E12 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [127.8s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [127.8s] SLOW ssr2osr at frame #218: 2210.3ms
+[PERF] [127.9s] SLOW SSI PROCESSING at frame #218: 2211.0ms
+[PERF] [127.9s] SLOW FRAME #218: 2212.5ms
+[OSR-IN] [128.1s] Processing epoch: GPS week 2401, SOW 543120.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G21 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓✓      (E07 E10 E11 E12 E19 E21 E27 E29 E30)
+Getötet
+stefan@BueroPC:~/DEV/Geopp-SSRZ-Python-Demo/src$ pkill -9 python 3
+pkill: nur ein Muster kann angegeben werden
+Rufen Sie »pkill --help« auf für weitere Informationen.
+stefan@BueroPC:~/DEV/Geopp-SSRZ-Python-Demo/src$ pkill -9 python 
+stefan@BueroPC:~/DEV/Geopp-SSRZ-Python-Demo/src$ pkill -9 python3
+stefan@BueroPC:~/DEV/Geopp-SSRZ-Python-Demo/src$ py
+py3clean                py3rsa-sign             pydoc                   pygettext3.12           pylupdate6              pyserial-miniterm       python3.12              pythonstat-bpfcc        
+py3compile              py3rsa-verify           pydoc3                  pygmentize              pyrcc5                  pyserial-ports          python3.12-config       pytr                    
+py3rsa-decrypt          py3versions             pydoc3.12               pyjson5                 pyreverse               py.test                 python3-config          pytrpp                  
+py3rsa-encrypt          pybabel                 pyftmerge               pylint                  pyroute2-cli            pytest                  pythoncalls-bpfcc       pyuic5                  
+py3rsa-keygen           pybabel-python3         pyftsubset              pylint-config           pyroute2-dhcp-client    python                  pythonflow-bpfcc        pyuic6                  
+py3rsa-priv2pub         pycodestyle             pygettext3              pylupdate5              pyroute2-test-platform  python3                 pythongc-bpfcc          
+stefan@BueroPC:~/DEV/Geopp-SSRZ-Python-Demo/src$ python3 main.py 
+[MAIN] Checking NAV file availability...
+[NAV] Using existing file (0.5h old)
+[MAIN] eph: 0/5 (pending)
+[MAIN] Starting SSRZ stream processing (ephemeris will be loaded when available)...
+[NTRIP] Initializing local NTRIP server on localhost:2102
+[NTRIP-SERVER] Starting NTRIP server on localhost:2102
+[NTRIP] ✓ Server started
+[NTRIP] Clients can connect to: ntrip://localhost:2102/SSRZ-SSR
+[NTRIP] For RTKLIB: Input stream = ntrip://localhost:2102/SSRZ-SSR
+[NTRIP] Parsed URL - Mountpoint: ZSS-SSRZ-BRST-DE, Host: caster.gepos.sapos.de, Port: 2101
+[NTRIP] Connecting to caster.gepos.sapos.de:2101...
+[NTRIP] Sending request for mountpoint: ZSS-SSRZ-BRST-DE
+[NTRIP] Connected successfully, receiving data stream...
+RX: 7 CRC: 0 ppm  eph:✓ Metadata:✗ lrm:✗ ZM009[3]
+[GeoJSON] Updated with 10 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 20 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 31 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 44 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 56 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 66 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 79 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 90 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 103 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 115 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 127 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 138 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 150 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 163 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 174 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 185 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 196 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 208 unique grid points to ssrz_grid.geojson
+[GeoJSON] Updated with 219 unique grid points to ssrz_grid.geojson
+RX: 47 CRC: 0 ppm GP[229] eph:✓ Metadata:✓ lrm:✓ ZM002[1] ZM005[1] ZM006[1] ZM007[1] ZM009[6] ZM011[1] ZM012[1] ZM013[20] ZM024[1]
+[NTRIP-SERVER] Client connected: ('127.0.0.1', 34338)
+[NTRIP-SERVER] Streaming corrections to ('127.0.0.1', 34338)
+RX: 87 CRC: 0 ppm GP[229] eph:✓ Metadata:✓ lrm:✓ ZM002[1] ZM005[1] ZM006[1] ZM007[1] ZM009[10] ZM011[1] ZM012[1] ZM013[20] ZM024[1]
+[GeoJSON] Updated with 229 unique grid points to ssrz_grid.geojson
+RX: 126 CRC: 0 ppm GP[229] eph:✓ Metadata:✓ lrm:✓ ZM001[1] ZM002[2] ZM003[7] ZM005[2] ZM006[2] ZM007[2] ZM009[12] ZM011[2] ZM012[2] ZM013[40] ZM024[2]
+[OSR-IN] [65.1s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [66.7s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [66.7s] SLOW ssr2osr at frame #139: 1627.8ms
+[PERF] [66.7s] SLOW SSI PROCESSING at frame #139: 1628.2ms
+[PERF] [66.7s] SLOW FRAME #139: 1628.8ms
+[OSR-IN] [67.0s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [68.7s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [68.7s] SLOW ssr2osr at frame #140: 1706.7ms
+[PERF] [68.7s] SLOW SSI PROCESSING at frame #140: 1707.1ms
+[PERF] [68.7s] SLOW FRAME #140: 1707.8ms
+[OSR-IN] [68.9s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [70.5s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [70.5s] SLOW ssr2osr at frame #141: 1606.8ms
+[PERF] [70.5s] SLOW SSI PROCESSING at frame #141: 1607.3ms
+[PERF] [70.5s] SLOW FRAME #141: 1608.8ms
+[OSR-IN] [70.8s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [72.6s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [72.6s] SLOW ssr2osr at frame #142: 1784.9ms
+[PERF] [72.6s] SLOW SSI PROCESSING at frame #142: 1785.8ms
+[PERF] [72.6s] SLOW FRAME #142: 1787.6ms
+[OSR-IN] [72.8s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [74.4s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [74.4s] SLOW ssr2osr at frame #143: 1614.7ms
+[PERF] [74.4s] SLOW SSI PROCESSING at frame #143: 1615.3ms
+[PERF] [74.4s] SLOW FRAME #143: 1617.1ms
+[OSR-IN] [74.7s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [76.4s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [76.4s] SLOW ssr2osr at frame #144: 1708.8ms
+[PERF] [76.4s] SLOW SSI PROCESSING at frame #144: 1709.2ms
+[PERF] [76.4s] SLOW FRAME #144: 1710.6ms
+RX: 145 CRC: 0 ppm GP[229] eph:✓ cache:83% Metadata:✓ lrm:✓ ZM001[1] ZM002[2] ZM003[20] ZM004[6] ZM005[2] ZM006[2] ZM007[2] ZM009[12] ZM011[2] ZM012[2] ZM013[40] ZM024[2]
+[OSR-IN] [76.6s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [78.3s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [78.3s] SLOW ssr2osr at frame #145: 1676.1ms
+[PERF] [78.3s] SLOW SSI PROCESSING at frame #145: 1676.6ms
+[PERF] [78.3s] SLOW FRAME #145: 1678.2ms
+[OSR-IN] [78.6s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [80.3s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [80.3s] SLOW ssr2osr at frame #146: 1736.6ms
+[PERF] [80.3s] SLOW SSI PROCESSING at frame #146: 1737.0ms
+[PERF] [80.3s] SLOW FRAME #146: 1738.4ms
+[OSR-IN] [80.7s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [82.5s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [82.5s] SLOW ssr2osr at frame #147: 1753.9ms
+[PERF] [82.5s] SLOW SSI PROCESSING at frame #147: 1754.3ms
+[PERF] [82.5s] SLOW FRAME #147: 1755.1ms
+[OSR-IN] [82.7s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [84.6s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [84.6s] SLOW ssr2osr at frame #148: 1816.6ms
+[PERF] [84.6s] SLOW SSI PROCESSING at frame #148: 1817.1ms
+[PERF] [84.6s] SLOW FRAME #148: 1818.7ms
+[OSR-IN] [84.8s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [86.6s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [86.6s] SLOW ssr2osr at frame #149: 1793.1ms
+[PERF] [86.6s] SLOW SSI PROCESSING at frame #149: 1793.6ms
+[PERF] [86.6s] SLOW FRAME #149: 1795.0ms
+[OSR-IN] [86.9s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [88.8s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [88.8s] SLOW ssr2osr at frame #150: 1960.0ms
+[PERF] [88.8s] SLOW SSI PROCESSING at frame #150: 1960.5ms
+[PERF] [88.8s] SLOW FRAME #150: 1962.0ms
+[OSR-IN] [89.1s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [91.1s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [91.1s] SLOW ssr2osr at frame #151: 2050.2ms
+[PERF] [91.1s] SLOW SSI PROCESSING at frame #151: 2050.6ms
+[PERF] [91.1s] SLOW FRAME #151: 2051.0ms
+[OSR-IN] [91.4s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [93.4s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [93.4s] SLOW ssr2osr at frame #152: 2055.0ms
+[PERF] [93.4s] SLOW SSI PROCESSING at frame #152: 2055.4ms
+[PERF] [93.4s] SLOW FRAME #152: 2055.9ms
+RX: 153 CRC: 0 ppm GP[229] eph:✓ cache:92% Metadata:✓ lrm:✓ ZM001[1] ZM002[2] ZM003[20] ZM004[14] ZM005[2] ZM006[2] ZM007[2] ZM009[12] ZM011[2] ZM012[2] ZM013[40] ZM024[2]
+[OSR-IN] [93.7s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [95.7s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [95.7s] SLOW ssr2osr at frame #153: 2052.6ms
+[PERF] [95.7s] SLOW SSI PROCESSING at frame #153: 2053.0ms
+[PERF] [95.7s] SLOW FRAME #153: 2053.3ms
+[OSR-IN] [96.0s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [98.2s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [98.2s] SLOW ssr2osr at frame #154: 2170.3ms
+[PERF] [98.2s] SLOW SSI PROCESSING at frame #154: 2170.8ms
+[PERF] [98.2s] SLOW FRAME #154: 2172.5ms
+[OSR-IN] [98.4s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [100.5s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [100.5s] SLOW ssr2osr at frame #155: 2057.5ms
+[PERF] [100.5s] SLOW SSI PROCESSING at frame #155: 2058.0ms
+[PERF] [100.5s] SLOW FRAME #155: 2058.5ms
+[OSR-IN] [100.7s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [103.0s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [103.0s] SLOW ssr2osr at frame #156: 2251.8ms
+[PERF] [103.0s] SLOW SSI PROCESSING at frame #156: 2252.4ms
+[PERF] [103.0s] SLOW FRAME #156: 2252.8ms
+[OSR-IN] [103.2s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [105.4s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [105.4s] SLOW ssr2osr at frame #157: 2189.2ms
+[PERF] [105.4s] SLOW SSI PROCESSING at frame #157: 2189.5ms
+[PERF] [105.4s] SLOW FRAME #157: 2189.9ms
+[OSR-IN] [105.8s] Processing epoch: GPS week 2401, SOW 544080.0s
+[EPH] G ✓✓✓✓✓✓✓✓✓      (G05 G13 G14 G15 G17 G22 G23 G24 G30)
+[EPH] R ✓✓✓✓✓          (R07 R08 R09 R16 R17)
+[EPH] E ✓✓✓✓✓✓✓✓       (E04 E10 E11 E19 E21 E27 E29 E30)
+[EPH] C ✓✓✓✓✓✓✓        (C20 C23 C25 C32 C37 C40 C41)
+[OSR-OUT] [108.0s] Output: 4 satellites, corrections: orb, clk, cbias, pbias, gsi, rsi, gri
+[PERF] [108.0s] SLOW ssr2osr at frame #158: 2293.0ms
+[PERF] [108.0s] SLOW SSI PROCESSING at frame #158: 2293.4ms
+[PERF] [108.0s] SLOW FRAME #158: 2293.8ms
+^CTraceback (most recent call last):
+  File "/home/stefan/DEV/Geopp-SSRZ-Python-Demo/src/main.py", line 436, in <module>
+    [ssr, ssi] = do_ssrz_demo.ssrz_demo(SSRZ_FILE, [LAT, LON, HEIGHT], NAV_FILE,
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/stefan/DEV/Geopp-SSRZ-Python-Demo/src/do_ssrz_demo.py", line 480, in ssrz_demo
+    chunk = data_queue.get(timeout=0.25)

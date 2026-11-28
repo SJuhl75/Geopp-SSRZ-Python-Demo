@@ -52,6 +52,7 @@
         - 4090.7.11 satellite metadata  ZM011
         - 4090.7.12 metadata            ZM012
         - 4090.7.13 grid metadata       ZM013
+        - 4090.7.24 leap second message ZM024
         - 4090.7.1 high-rate correction          ZM001
         - 4090.7.2 low-rate correction           ZM002
         - 4090.7.3 gridded iono correction       ZM003
@@ -63,7 +64,7 @@
     References:
        - Geo++ SSRZ documentation:
            Geo++ State Space Representation Format (SSRZ)
-           Document Version 1.1.2
+           Document Version 1.1.3
 """
 
 import cbitstruct as bitstruct
@@ -73,10 +74,100 @@ import ssrz_fields as fields
 import ssrz_messages_temp as ssrz_msg
 
 
+# Global storage for unique grid coordinates for GeoJSON output
+# Use a set for O(1) duplicate checking (instead of O(n) list search)
+unique_coordinates_set = set()  # Stores (lon, lat) tuples as keys for fast lookup
+unique_coordinates_list = []    # Stores [lon, lat] lists in original order for output
+geojson_timer = None
+_last_geojson_write_count = 0  # Track number of points last written to file
+
+def get_gridpoint_count():
+    """Get the current number of unique gridpoints extracted.
+    
+    Returns:
+        int: Number of unique gridpoints in the current session
+    """
+    return len(unique_coordinates_set)
+
+def write_geojson():
+    """Write unique grid coordinates to a GeoJSON file.
+    
+    Returns:
+        bool: True if file was written, False if no new points since last write
+    """
+    global geojson_timer, _last_geojson_write_count
+    import json
+    
+    # Skip writing if no new points have been added since last write
+    if len(unique_coordinates_set) == _last_geojson_write_count:
+        return False
+    
+    geojson_data = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": coord
+                },
+                "properties": {
+                    "index": idx
+                }
+            } for idx, coord in enumerate(unique_coordinates_list)
+        ]
+    }
+    
+    try:
+        with open("ssrz_grid.geojson", "w") as f:
+            json.dump(geojson_data, f, indent=2)
+        if len(unique_coordinates_list) > 0:
+            print(f"[GeoJSON] Updated with {len(unique_coordinates_list)} unique grid points to ssrz_grid.geojson")
+        _last_geojson_write_count = len(unique_coordinates_set)
+        return True
+    except Exception as e:
+        print(f"[GeoJSON Error] Failed to write file: {e}")
+        return False
+
+def start_geojson_writer():
+    """Start the GeoJSON writer (writes immediately, not periodically)."""
+    write_geojson()
+
+def stop_geojson_writer():
+    """Stop the periodic GeoJSON writer."""
+    global geojson_timer
+    if geojson_timer is not None:
+        geojson_timer.cancel()
+
+def add_grid_coordinates(coordinates):
+    """Add grid coordinate pair [lon, lat] to unique set.
+    
+    Uses set-based deduplication for O(1) lookup instead of O(n) list search.
+    This prevents quadratic performance degradation as gridpoint count grows.
+    """
+    global unique_coordinates_set, unique_coordinates_list
+    
+    # Ensure we only accept [lon, lat] pairs
+    if isinstance(coordinates, (list, tuple)) and len(coordinates) == 2:
+        # Round to 9 decimal places (~1mm precision) for consistent key matching
+        # This avoids floating-point precision issues in comparisons
+        lon = float(coordinates[0])
+        lat = float(coordinates[1])
+        
+        # Create tuple key with 9 decimal precision for deduplication
+        key = (round(lon, 9), round(lat, 9))
+        
+        # O(1) set lookup for duplicate check (instead of O(n) list search)
+        if key not in unique_coordinates_set:
+            unique_coordinates_set.add(key)
+            coord_pair = [lon, lat]
+            unique_coordinates_list.append(coord_pair)
+
+
 class SSRZDecoder:
     def __init__(self, message, type_len, dec_metadata=None,
                  dec_corrections=None, haveReceivedLowRateMessage=True,
-                 do_not_use_msg=[]):
+                 do_not_use_msg=[], debug_mode=False):
         # inizialization of metadata
         if dec_metadata is None:
             # no metadata has been decoded yet
@@ -99,6 +190,7 @@ class SSRZDecoder:
                 self.corrections = dec_corrections
         self.msg = message
         self.type_len = type_len
+        self.debug_mode = debug_mode
 
         # RTCM message type.
         self.msg_type = bitstruct.unpack('u12', message)[0]
@@ -141,18 +233,30 @@ class SSRZDecoder:
             self.corrections.update(lr=self.dec_msg, t_blk=t_blk_index,
                                     sat_gr=sat_group_index)
             haveReceivedLowRateMessage = True
-        elif ((zdf002 == 2) and (self.metadata.md_gr is not None)
-              and (len(self.metadata.grid_gr) != 0)
-              and (haveReceivedLowRateMessage)
-              and ('ZM003' not in do_not_use_msg)
-              and ('GRI' not in do_not_use_msg)):
-            self.ssrz_msg_type = 'ZM003'
-            self.dec_msg = IonoGrid(msg_content, unpacked_bits, self.metadata,
-                                    self.corrections)
-            # update the corrections for the iono grid
-            # if the lr was not None and valid
-            if self.dec_msg.no_lr == 0:
-                t_blk_index = self.dec_msg.t_blk_index
+        elif zdf002 == 2:
+            # ZM003 (Gridded Ionosphere) attempt - log why it succeeds or fails
+            if self.debug_mode:
+                checks = {
+                    'zdf002==2': (zdf002 == 2),
+                    'md_gr_exists': (self.metadata.md_gr is not None),
+                    'grid_gr_populated': (len(self.metadata.grid_gr) != 0),
+                    'have_lr_msg': (haveReceivedLowRateMessage),
+                    'zm003_allowed': ('ZM003' not in do_not_use_msg),
+                    'gri_allowed': ('GRI' not in do_not_use_msg),
+                }
+            
+            if (self.metadata.md_gr is not None
+                  and (len(self.metadata.grid_gr) != 0)
+                  and (haveReceivedLowRateMessage)
+                  and ('ZM003' not in do_not_use_msg)
+                  and ('GRI' not in do_not_use_msg)):
+                self.ssrz_msg_type = 'ZM003'
+                self.dec_msg = IonoGrid(msg_content, unpacked_bits, self.metadata,
+                                        self.corrections)
+                # update the corrections for the iono grid
+                # if the lr was not None and valid
+                if self.dec_msg.no_lr == 0:
+                    t_blk_index = self.dec_msg.t_blk_index
                 sat_group_index = self.dec_msg.sat_group_index
                 # Check if gridded iono has been initialize for
                 # multiple grids
@@ -225,10 +329,20 @@ class SSRZDecoder:
             self.dec_msg = QixBias(msg_content, unpacked_bits, self.metadata)
             # update the corrections for the tropo correction message
             self.corrections.update(qix=self.dec_msg)
-        elif ((zdf002 == 8) & (self.metadata.md_gr is not None)):
+        elif zdf002 == 7:
+            # ZM008 attempt - log why it's not being decoded
+            if self.debug_mode:
+                checks = {
+                    'zdf002==7': (zdf002 == 7),
+                    'md_gr_exists': (self.metadata.md_gr is not None),
+                }
+                passed = sum(1 for v in checks.values() if v)
+                print(f"[ZM008-CHECK] Checks: {passed}/2 passed - zdf002={zdf002}, md_gr={'✓' if checks['md_gr_exists'] else '✗'}")
+        elif zdf002 == 8:
+            # ZM009 - Time Tag Message (no metadata requirements)
             self.ssrz_msg_type = 'ZM009'
             self.dec_msg = TimeTag(msg_content, unpacked_bits)
-            # update the corrections for the tropo correction message
+            # update the corrections for the time tag message
             self.corrections.update(tt=self.dec_msg)
         elif zdf002 == 10:
             self.ssrz_msg_type = 'ZM011'
@@ -245,9 +359,102 @@ class SSRZDecoder:
             self.ssrz_msg_type = 'ZM013'
             self.dec_msg = MetaGrid(msg_content, unpacked_bits, self.metadata)
             self.metadata.update(grid_gr=self.dec_msg)
+            # Start GeoJSON writer on first ZM013 and collect grid coordinates
+            start_geojson_writer()
+            try:
+                if hasattr(self.dec_msg, 'grid_block'):
+                    grid_block = self.dec_msg.grid_block
+                    # Extract grid coordinates from chain blocks
+                    if hasattr(grid_block, 'grid_blk_list') and grid_block.grid_blk_list:
+                        for grid_blk in grid_block.grid_blk_list:
+                            # Each grid_blk has chain_blk list with compressed chain blocks
+                            if hasattr(grid_blk, 'chain_blk') and grid_blk.chain_blk:
+                                for chain_idx, chain_blk in enumerate(grid_blk.chain_blk):
+                                    # Extract lat, lon, hgt from each chain block
+                                    if hasattr(chain_blk, 'lat') and hasattr(chain_blk, 'lon'):
+                                        try:
+                                            lats = chain_blk.lat
+                                            lons = chain_blk.lon
+                                            # Debug: show structure and raw values
+                                            zm13dbg = False
+                                            if chain_idx == 0 and zm13dbg:
+                                                print(f"[ZM013 Debug] chain_blk.lat type: {type(lats)}")
+                                                print(f"[ZM013 Debug] chain_blk.lon type: {type(lons)}")
+                                                if isinstance(lats, (list, tuple)):
+                                                    print(f"[ZM013 Debug] lat is a {type(lats).__name__} with {len(lats)} items")
+                                                    if len(lats) > 0:
+                                                        print(f"[ZM013 Debug] First lat item type: {type(lats[0])}")
+                                                        print(f"[ZM013 Debug] First 3 lat values: {lats[:3]}")
+                                                else:
+                                                    print(f"[ZM013 Debug] lat shape: {getattr(lats, 'shape', 'N/A')}")
+                                                    print(f"[ZM013 Debug] First 3 lat values: {lats[:3]}")
+                                            
+                                            # Convert from radians to degrees (multiply by 180/π)
+                                            lats_deg = np.degrees(lats)
+                                            lons_deg = np.degrees(lons)
+                                            
+                                            if chain_idx == 0 and zm13dbg:
+                                                print(f"[ZM013 Debug] After conversion to degrees:")
+                                                print(f"[ZM013 Debug] lats_deg type: {type(lats_deg)}")
+                                                print(f"[ZM013 Debug] First 3 lat (degrees): {lats_deg[:3]}")
+                                                print(f"[ZM013 Debug] lat min/max (deg): {np.min(lats_deg):.6f} to {np.max(lats_deg):.6f}")
+                                                print(f"[ZM013 Debug] lon min/max (deg): {np.min(lons_deg):.6f} to {np.max(lons_deg):.6f}")
+                                            
+                                            # Ensure we have arrays/lists
+                                            if hasattr(lats_deg, '__len__') and hasattr(lons_deg, '__len__'):
+                                                # Both are iterable, zip them together
+                                                for lat, lon in zip(lats_deg, lons_deg):
+                                                    # Validate coordinates are not NaN or infinite
+                                                    if np.isfinite(lat) and np.isfinite(lon):
+                                                        coord = [float(lon), float(lat)]
+                                                        add_grid_coordinates(coord)
+                                        except Exception as chain_e:
+                                            print(f"[ZM013 Debug] Error processing chain block {chain_idx}: {type(chain_e).__name__}: {chain_e}")
+                                            import traceback
+                                            traceback.print_exc()
+                                            continue
+            except Exception as e:
+                import traceback
+                print(f"[ZM013 Warning] Error extracting grid: {type(e).__name__}: {e}")
+                print(f"[ZM013 Debug] Full traceback:")
+                traceback.print_exc()
+        elif zdf002 == 23:
+            # ZM024 - Leap Second Message
+            self.ssrz_msg_type = 'ZM024'
+            self.dec_msg = LeapSecond(msg_content, unpacked_bits, self.debug_mode)
+            # Store ZM024 in corrections; all GNSS systems share the same leap second value
+            if self.dec_msg.leap_seconds is not None:
+                # ZDF252 = "Leap seconds until change" (offset from baseline of 18)
+                # Current leap second = 18 + ZDF252
+                current_leap_second = 18 + self.dec_msg.leap_seconds
+                
+                # Leap seconds is a global value that applies to all GNSS
+                # Store single value, not per-GNSS dict
+                self.corrections.update(ls=current_leap_second)
         else:
+            # Unknown or unimplemented zdf002 value
             self.dec_msg = None
             self.ssrz_msg_type = None
+            
+            # Debug output for unknown message types with binary breakdown
+            # Only debug if zdf002 > 0 (skip zdf002=0 since those are ZM001 waiting for prerequisites)
+            if False and debug_mode and zdf002 > 0:
+                print(f"\n[UNKNOWN-MSG] zdf002={zdf002} (0b{zdf002:05b})")
+                print(f"[UNKNOWN-MSG] Message content ({len(msg_content)} bytes):")
+                print(f"[UNKNOWN-MSG] Hex: {msg_content.hex()}")
+                # Show binary representation in groups of 8 bits
+                binary_str = bin(int.from_bytes(msg_content, byteorder='big'))[2:].zfill(len(msg_content) * 8)
+                print(f"[UNKNOWN-MSG] Binary (first 128 bits):")
+                for i in range(0, min(128, len(binary_str)), 8):
+                    print(f"  {i:3d}-{i+7:3d}: {binary_str[i:i+8]}", end="")
+                    if (i + 8) % 32 == 0:
+                        print()
+                    else:
+                        print("  ", end="")
+                if len(binary_str) > 128:
+                    print(f"\n[UNKNOWN-MSG] ... ({len(binary_str) - 128} more bits)")
+                else:
+                    print()
 
     # =========================================================================
     #                              Printing method
@@ -466,9 +673,14 @@ class SSRZDecoder:
             strg = ('### SSRZ - ' + str(self.msg_type) + '.' +
                     str(self.msg_subtype) + '.' +
                     str(int(self.ssrz_msg_type[-3:])) +
-                    ' SSRZ Metadata Message ' +
+                    ' SSRZ Grid Definition Message ' +
                     '<' + str(self.ssrz_msg_type) + '>' + '\n')
             strg += self.dec_msg.grid_block.__str__()
+            # Add debugging info for grid points
+            strg += f'\n[ZM013 Debug] Total unique grid coordinates collected: {len(unique_coordinates_list)}\n'
+            if len(unique_coordinates_list) > 0:
+                strg += f'[ZM013 Debug] First grid point: {unique_coordinates_list[0]}\n'
+                strg += f'[ZM013 Debug] Last grid point: {unique_coordinates_list[-1]}\n'
         else:
             strg = ''
         return strg
@@ -695,7 +907,28 @@ class CorrHr:
 # *************************************************************************** #
 class CorrLr:
     def __init__(self, msg, unpacked_bits, md):
-        if md.md_gr.md_block.lr_md_block.zdf020 == 2:
+        # Check if metadata is complete enough to decode low-rate corrections
+        if not (md and md.md_gr and md.md_gr.md_block and 
+                md.md_gr.md_block.lr_md_block and md.sat_gr):
+            # Incomplete metadata - return with minimal initialization
+            self.iod = None
+            self.md_ann_bit = None
+            self.time_tag_15 = None
+            self.sv_gr_bit_mask = None
+            self.sat_group_index = None
+            self.t_blk_index = None
+            self.sv_array = None
+            self.be_iod = None
+            self.c0 = None
+            self.c1 = None
+            self.c2 = None
+            self.c3 = None
+            self.c4 = None
+            self.c5 = None
+            self.strg_nan = 'Low-rate metadata not fully initialized'
+            return
+            
+        if (md.md_gr.md_block.lr_md_block.zdf020 == 2):
             # ssrz 15 minutes time tag zdf050
             [self.time_tag_15, unpacked_bits] = fields.zdf050(msg,
                                                               unpacked_bits)
@@ -703,7 +936,7 @@ class CorrLr:
         [self.iod, unpacked_bits] = fields.zdf005(msg, unpacked_bits)
         # ssrz metadata announcement bit zdf006
         [self.md_ann_bit, unpacked_bits] = fields.zdf006(msg, unpacked_bits)
-        if md.md_gr.md_block.lr_md_block.zdf020 == 1:
+        if (md.md_gr.md_block.lr_md_block.zdf020 == 1):
             # ssrz 15 minutes time tag zdf050
             [self.time_tag_15, unpacked_bits] = fields.zdf050(msg,
                                                               unpacked_bits)
@@ -1256,16 +1489,17 @@ class TropoGrid:
             unpacked_bits = chain_block.unpacked_bits
 
     def __str__(self):
-        strg = ('{:>4}'.format('Time') + '  {:^5}'.format('ID') +
-                '{:^6}'.format('IODe') + '{:^5}'.format('Comp') +
-                '{:^8}'.format('PredFl'))
+        lines = []  # Use list for efficient string building
+        lines.append('{:>4}'.format('Time') + '  {:^5}'.format('ID') +
+                     '{:^6}'.format('IODe') + '{:^5}'.format('Comp') +
+                     '{:^8}'.format('PredFl'))
+        
         for ii in range(self.n_pts):
-            strg += '{:^10}'.format('gr_pt')
-        strg += '\n'
-        strg += '{:30s}'.format('                             ')
+            lines[0] += '{:^10}'.format('gr_pt')
+        lines.append('')
+        lines.append('{:30s}'.format('                             '))
         for ii in range(self.n_pts):
-            strg += '{:^10.0f}'.format(ii)
-        strg += '\n'
+            lines[-1] += '{:^10.0f}'.format(ii)
 
         time = '{:>4.1f}'.format(self.time_tag_15)
         grid_id = '{:>4.0f}'.format(self.grid_id)
@@ -1276,15 +1510,17 @@ class TropoGrid:
             comp = '    {:>3}'.format(self.components[ii])
             values = self.grid_values[ii]
             pred_flag = '  {:>3}'.format(self.pred_flag[ii][0])
-            strg += time + grid_id + grid_iod + comp + pred_flag + '   '
+            row = time + grid_id + grid_iod + comp + pred_flag + '   '
+            # Use list instead of string concatenation for efficiency
             for val in values:
                 if np.isnan(val):
                     grt = '  {:>7}'.format('n/a')
                 else:
                     grt = '  {:+7.5f}'.format(val)
-                strg += grt
-            strg += '\n'
-        return strg
+                row += grt  # String concatenation (small, acceptable)
+            lines.append(row)
+        
+        return '\n'.join(lines)  # Join all lines at the end (O(n) instead of O(n²))
 
     def __repr__(self):
         strg = ('Gridded troposphere corrections class with main objects: ' +
@@ -1319,13 +1555,19 @@ class IonoSatReg:
         # find the corresponding low rate corrections if already transmitted
         # and valid
         timing_idx = 0
-        for ii in range(len(corr.lr)):
-            if len(corr.lr[ii]) > sat_group_idx:
-                lr_corr = corr.lr[ii][sat_group_idx]
-                timing_idx == ii
+        lr_corr = None
+        if corr.lr is not None:
+            for ii in range(len(corr.lr)):
+                if len(corr.lr[ii]) > sat_group_idx:
+                    lr_corr = corr.lr[ii][sat_group_idx]
+                    timing_idx == ii
         self.sat_group_index = sat_group_idx
         self.t_blk_index = timing_idx
         # check available satellite in low rate message
+        if lr_corr is None or self.time_tag_15 is None:
+            # No low-rate corrections available yet
+            self.no_lr = 1
+            return
         if ((self.time_tag_15 - lr_corr.time_tag_15 >
              md.md_gr.md_block.lr_md_block.lr_timing_block[timing_idx].ssrz_timing_block.ui - 1)):
             self.no_lr = 1
@@ -1423,6 +1665,20 @@ class IonoGloVtec:
         [self.vtec_flag, unpacked_bits] = fields.zdf330(msg, unpacked_bits)
         # ssrz correction block
         # fetching the metadata
+        if not (md and md.md_gr and md.md_gr.md_block and 
+                hasattr(md.md_gr.md_block, 'glo_vtec') and md.md_gr.md_block.glo_vtec):
+            # Metadata not available for GVI processing
+            self.res = None
+            self.n_vtec = None
+            self.n_layer = None
+            self.deg = None
+            self.ord = None
+            self.hgt = None
+            self.cos_coeff = []
+            self.sin_coeff = []
+            self.n_cos = 0
+            return
+            
         md_gvi = md.md_gr.md_block.glo_vtec
         # resolution
         self.res = md_gvi.res
@@ -1462,6 +1718,9 @@ class IonoGloVtec:
             unpacked_bits = coeff_block.unpacked_bits
 
     def __str__(self):
+        # Return minimal info if metadata was not available
+        if self.ord is None or self.deg is None:
+            return 'Iono GVI Message - Metadata not available\n'
         strg = 'Total number of coefficients: ' + str(self.n_vtec) + '\n'
         index = 0
         for ii in range(int(self.ord) + 1):
@@ -1495,6 +1754,17 @@ class IonoGloVtec:
 # *************************************************************************** #
 class TropoReg:
     def __init__(self, msg, unpacked_bits, md, corr):
+        # Check if metadata is available
+        if not (md and md.md_gr and md.md_gr.md_block and 
+                hasattr(md.md_gr.md_block, 'reg_tropo') and md.md_gr.md_block.reg_tropo):
+            # Metadata not available
+            self.md_tag = None
+            self.time_tag_15 = None
+            self.coeff = []
+            self.components = []
+            self.map_el = None
+            return
+            
         # metadata tag
         self.md_tag = md.md_gr.md_block.reg_tropo.zdf020
         [self.time_tag_15, unpacked_bits] = fields.zdf050(msg, unpacked_bits)
@@ -1577,6 +1847,8 @@ class TropoReg:
                 mreg_flag = md_tropo.mreg_flag
 
     def __str__(self):
+        if self.md_tag is None:
+            return 'Troposphere Regional Corrections - Metadata not available\n'
         strg = '{:>4}'.format('Time') + '  {:^5}'.format('Comp')
         strg += '\n'
         time = '{:>4.1f}'.format(self.time_tag_15)
@@ -1824,3 +2096,73 @@ class TimeTag:
                 'time_tag_def. For example, if time_tag_def == 6, ' +
                 'the additional objects are: gps_week and gps_tow.')
         return strg
+
+
+class LeapSecond:
+    """SSRZ Leap Second Message (ZM024)
+    
+    Encodes leap second information including when the next leap second
+    will be applied and by how much.
+    
+    Fields (after ZDF002=23):
+    - ZDF020: Leap Second Metadata Message Tag (PC(8,0)) - indicates if block follows
+    - ZDF250: Years since 2023 (5 bits, unsigned) - YEAR = 2023 + ZDF250
+    - ZDF251: Month (4 bits, unsigned) - MONTH = ZDF251 + 1
+    - ZDF252: Leap seconds until change (4 bits, signed) - range -7 to +7
+    - ZDF254: Leap second change (2 bits, signed) - new leap second = current + ZDF254
+    """
+    def __init__(self, msg, unpacked_bits, debug_mode=False):
+        self.zdf020 = None
+        self.year = None
+        self.month = None
+        self.leap_seconds = None
+        self.leap_change = None
+        self.debug_mode = debug_mode
+        
+        try:
+            from ssrz_fields import zdf020, zdf250, zdf251, zdf252, zdf254
+            
+            # Parse ZDF020 using prefix coding PC(8,0)
+            [self.zdf020, unpacked_bits] = zdf020(msg, unpacked_bits)
+            
+            if self.zdf020 == 1:
+                # ZDF250: Years since 2023 (5 bits, unsigned)
+                [years_offset, unpacked_bits] = zdf250(msg, unpacked_bits)
+                self.year = 2023 + years_offset
+                
+                # ZDF251: Month (4 bits, unsigned)
+                [month_code, unpacked_bits] = zdf251(msg, unpacked_bits)
+                self.month = month_code + 1
+                
+                # ZDF252: Leap seconds until change (4 bits, signed)
+                [self.leap_seconds, unpacked_bits] = zdf252(msg, unpacked_bits)
+                
+                # ZDF254: Leap second change (2 bits, signed)
+                [self.leap_change, unpacked_bits] = zdf254(msg, unpacked_bits)
+                
+                # Always print leap second event when metadata is present
+                #print(f"[ZM024] Leap second event: {self.year}-{self.month:02d}, "
+                #      f"leap_sec={self.leap_seconds}s, change: {self.leap_change:+d}s")
+            else:
+                if self.debug_mode:
+                    print(f"[ZM024] No leap second metadata present (ZDF020=0)")
+                    
+        except Exception as e:
+            print(f"[ZM024 Error] Failed to parse leap second message: {e}")
+            if self.debug_mode:
+                import traceback
+                traceback.print_exc()
+
+    def __str__(self):
+        strg = 'Leap Second Message (ZM024)\n'
+        strg += f'Metadata present (ZDF020): {self.zdf020}\n'
+        if self.zdf020 == 1:
+            strg += f'Year: {self.year}\n'
+            strg += f'Month: {self.month}\n'
+            strg += f'Leap seconds (until change): {self.leap_seconds}\n'
+            strg += f'Leap second change (delta): {self.leap_change:+d}s\n'
+        return strg
+
+    def __repr__(self):
+        return ('Leap Second Message containing next leap second application date '
+                'and change value.')

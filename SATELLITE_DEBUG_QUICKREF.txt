@@ -1,0 +1,255 @@
+# Satellite Debugging - Quick Reference Card
+
+## Files Created
+
+```
+src/
+  ├── satellite_comparison_debug.py      Core debugging classes
+  ├── rtklib_extractor.py                RTKLIB socket data extraction
+  ├── analyze_satellite_comparison.py    Statistical analysis & reporting
+  └── vrs_observation_generator.py       [MODIFIED] Added logging integration
+
+Project Root:
+  ├── SATELLITE_DEBUG_GUIDE.md           Comprehensive guide (troubleshooting, examples)
+  ├── SATELLITE_DEBUG_SUMMARY.md         Quick start guide (10-15 min read)
+  ├── start_satellite_debug.sh           Automated one-command debug session
+  └── test_satellite_debug_integration.py Integration test & validation
+```
+
+## 30-Second Start Guide
+
+```bash
+# Terminal 1: Start VRS (optional - if not already running)
+cd /home/stefan/DEV/Geopp-SSRZ-Python-Demo
+python src/main.py
+
+# Terminal 2: Start RTKLIB (required)
+cd /home/stefan/DEV/RTKLIB/bin
+./rtkrcv -c /path/to/rtkrcv_vrs_test.conf
+
+# Terminal 3: Run 60-second debug session
+cd /home/stefan/DEV/Geopp-SSRZ-Python-Demo
+./start_satellite_debug.sh 60
+# → Creates: vrs_satellites_debug.csv, rtklib_satellites_debug.csv
+# → Runs: analyze_satellite_comparison.py
+# → Output: satellite_comparison_analysis.json
+```
+
+## Output Files
+
+| File | Purpose | Format | Lines |
+|------|---------|--------|-------|
+| `vrs_satellites_debug.csv` | VRS-calculated satellites | CSV | ~1 per epoch/sat |
+| `rtklib_satellites_debug.csv` | RTKLIB observations | CSV | ~1 per epoch/sat |
+| `satellite_comparison_analysis.json` | Statistical analysis | JSON | Complete report |
+
+## Interpreting Results
+
+### Good (✓ Synchronized)
+```json
+{
+  "elevation": {
+    "mean_diff_deg": "-0.350",
+    "max_abs_diff_deg": "1.20"
+  },
+  "azimuth": {
+    "mean_diff_deg": "+0.890",
+    "max_abs_diff_deg": "2.50"
+  }
+}
+```
+→ **Action**: System working correctly
+
+### Bad (✗ Misaligned)
+```json
+{
+  "elevation": {
+    "mean_diff_deg": "+3.200",
+    "max_abs_diff_deg": "6.50"
+  },
+  "azimuth": {
+    "mean_diff_deg": "+7.850",
+    "max_abs_diff_deg": "12.30"
+  }
+}
+```
+→ **Action**: Check VRS position synchronization
+
+## Key Metrics
+
+| Metric | Good | Bad | Interpretation |
+|--------|------|-----|-----------------|
+| Mean El Diff | < ±0.5° | > ±2.0° | Height mismatch |
+| Mean Az Diff | < ±1.0° | > ±5.0° | Position mismatch |
+| Max El Diff | < 2° | > 5° | Large errors on some sats |
+| Max Az Diff | < 5° | > 10° | Systematic azimuth error |
+
+## Troubleshooting Quick Fixes
+
+```bash
+# Problem: "No satellites in VRS CSV"
+# Fix: Ensure SSRZ decoder has OSR satellites
+grep "\[OSR\]" main.py.log  # Check for OSR messages
+
+# Problem: "RTKLIB CSV empty/missing"
+# Fix: Ensure rtkrcv is running on port 2000
+netstat -tlnp | grep 2000
+
+# Problem: "Connection refused" in extractor
+# Fix: Start rtkrcv with status socket enabled
+./rtkrcv -c config.conf -e :2000
+
+# Problem: "No common epochs"
+# Fix: Synchronize system time (NTP)
+sudo ntpdate -s time.nist.gov
+
+# Problem: "Analysis shows elevation +4.0°"
+# Fix: VRS height is too low, check main.py
+grep "HEIGHT\|vrs_height" src/main.py
+# Should match: HEIGHT = 233.0, vrs_height = 233.0
+```
+
+## One-Liner Commands
+
+```bash
+# Quick validation
+python test_satellite_debug_integration.py
+
+# View VRS satellites in real-time
+tail -f src/vrs_satellites_debug.csv | awk -F',' '{print $4":"$5, "el="$6"°", "az="$7"°"}'
+
+# Count satellites by constellation
+cut -d',' -f4 src/vrs_satellites_debug.csv | sort | uniq -c
+
+# Find largest discrepancies (from JSON report)
+python -c "import json; d=json.load(open('satellite_comparison_analysis.json')); print(d['satellites'])" 
+
+# Extract epoch with most satellites
+python -c "import json; d=json.load(open('satellite_comparison_analysis.json')); epochs=sorted(d['epochs'], key=lambda e: e['common_satellites']); print(f\"Max: {epochs[-1]['epoch']}: {epochs[-1]['common_satellites']} sats\")"
+```
+
+## Integration Points
+
+### How VRS logs satellites automatically:
+
+```python
+# In vrs_observation_generator.py _generation_loop():
+if HAS_SAT_DEBUGGER:
+    vrs_debugger = get_vrs_satellite_debugger()
+    vrs_debugger.log_satellite_geometry(gps_week, gps_sow, 'GPS', gps_sats)
+    # Logs: timestamp, gps_week, gps_sow, const, prn, el, az, cnr
+```
+
+No code changes needed—just run VRS normally!
+
+## Advanced Options
+
+```bash
+# Extract RTKLIB data to custom directory
+python src/rtklib_extractor.py \
+  --host 192.168.1.100 \
+  --port 2001 \
+  --output-dir /tmp/debug
+
+# Analyze with custom output file
+python src/analyze_satellite_comparison.py \
+  --vrs vrs_satellites_debug.csv \
+  --rtklib rtklib_satellites_debug.csv \
+  --output my_analysis.json
+
+# Run debug for longer period (300 seconds)
+./start_satellite_debug.sh 300
+```
+
+## Data Flow Summary
+
+```
+VRS System                    RTKLIB System
+    │                              │
+    ├─ Calculate el/az ────┐       │
+    │                      ├──→ [CSV Logger] ← Socket Data Extract
+    └─ Log CSV ────────────┘       │
+                                   └─→ [CSV Logger]
+
+[Both CSVs]
+    ↓
+[Analyzer]
+    ↓
+[JSON Report] + [Console Summary]
+```
+
+## Success Criteria
+
+✓ **System Ready When:**
+- `vrs_satellites_debug.csv` has data (>100 lines)
+- `rtklib_satellites_debug.csv` has data (>100 lines)
+- JSON report shows <1° elevation mean difference
+- JSON report shows <3° azimuth mean difference
+- No satellites flagged with "LARGE" discrepancy
+- RTKLIB positioning solution converges
+
+## Common Patterns
+
+| Mean El Diff | Diagnosis | Fix |
+|--------------|-----------|-----|
+| +2.5° to +4.0° | VRS height too low | `vrs_height = HEIGHT` |
+| -1.5° to -3.0° | VRS height too high | Check HEIGHT value |
+| ±0.3° | Good alignment | No action needed |
+| Varies by sat | Coordinate frame | Check geodetic system |
+
+| Mean Az Diff | Diagnosis | Fix |
+|--------------|-----------|-----|
+| +5.0° to +8.0° | Azimuth offset | Check WGS84 calculations |
+| ±0.5° to ±1.0° | Good alignment | No action needed |
+| Varies over time | Clock sync issue | `ntpdate`, `timedatectl` |
+
+## Next Actions
+
+1. **Quick Test** (5 min)
+   ```bash
+   python test_satellite_debug_integration.py
+   ```
+
+2. **Collect Data** (60 sec)
+   ```bash
+   ./start_satellite_debug.sh 60
+   ```
+
+3. **Analyze Results** (2 min)
+   ```bash
+   python src/analyze_satellite_comparison.py ...
+   ```
+
+4. **Identify Issue** (5 min)
+   - Review JSON report
+   - Check patterns in elevation/azimuth diffs
+
+5. **Implement Fix** (varies)
+   - Sync VRS position if needed
+   - Adjust height if needed
+   - Verify coordinate systems
+
+6. **Re-Validate** (60 sec)
+   - Run debug session again
+   - Compare before/after JSON
+   - Verify improvement
+
+## Support Files
+
+- `SATELLITE_DEBUG_GUIDE.md` - 400+ lines, complete reference
+- `SATELLITE_DEBUG_SUMMARY.md` - 200+ lines, extended guide
+- This file - quick reference
+
+## Contact
+
+If debugging toolkit doesn't work as expected:
+1. Check: `python test_satellite_debug_integration.py`
+2. Review: Console output for error messages
+3. Check: File paths and permissions
+4. Verify: Python 3.6+ (required for f-strings)
+
+---
+
+**Last Updated**: 2026-01-28
+**System**: Geopp SSRZ Python Demo + RTKLIB
+**Purpose**: Debug VRS/RTKLIB satellite geometry discrepancies

@@ -42,6 +42,12 @@ import numpy as np
 import datetime
 import space_time_trafo as trafo
 
+# ============================================================================
+# DEBUG/VERBOSITY FLAGS - Tune these to control output messages
+# ============================================================================
+DEBUG_EPHEMERIS_WARNINGS = False  # Set to True to show IODE/AODE/tb mismatch warnings
+ENABLE_EPHEMERIS_CACHE = True    # Set to True to cache ephemeris lookups (faster for repeated queries)
+
 MAX_GPS_SATELLITES = 64
 
 
@@ -59,6 +65,12 @@ class EphemerisList:
         self.gal = [None] * MAX_GPS_SATELLITES
         self.bds = [None] * MAX_GPS_SATELLITES
         self.qzs = [None] * MAX_GPS_SATELLITES
+        
+        # Ephemeris cache: {(gnss, prn, iode_or_tb): ephemeris_object}
+        # Speeds up repeated lookups of the same satellite/IODE
+        self.eph_cache = {} if ENABLE_EPHEMERIS_CACHE else None
+        self.cache_hits = 0
+        self.cache_misses = 0
 
     def import_rinex_nav_file(self, file_name, nav_type_gal=None):
         with open(file_name, 'r') as rinex_file:
@@ -121,11 +133,15 @@ class EphemerisList:
             ephemeris = self.qzs[prn-1]
         else:
             print("".join([gnss, " not supported."]))
-            ephemeris = None
+            return None
+
+        if ephemeris is None:
+            # No ephemeris data for this satellite
+            #print(f"[WARN] No ephemeris data for GNSS={gnss}, PRN={prn}")
             return None
 
         list_of_epochs = np.array(ephemeris.list_of_sat_epochs)
-        # Check for the same iode
+        # Check for matching epoch/IODE/AODE
         idx = 0
         if iode is None:
             idx = np.where(np.abs(list_of_epochs - epoch) ==
@@ -133,40 +149,110 @@ class EphemerisList:
         else:
             if len(ephemeris.list_of_ephemeris) < 1:
                 return None
+            
+            # Check cache first (if enabled)
+            cache_key = (gnss, prn, iode) if self.eph_cache is not None else None
+            if cache_key is not None and cache_key in self.eph_cache:
+                self.cache_hits += 1
+                return self.eph_cache[cache_key]
+            
+            if cache_key is not None:
+                self.cache_misses += 1
+            
+            # Use closest-match logic for all GNSS systems
+            closest_idx = 0
+            
             if (gnss == "G") or (gnss == "E") or (gnss == "J"):
-                while ephemeris.list_of_ephemeris[idx].iode != iode:
-                    idx += 1
-                    if idx == len(ephemeris.list_of_ephemeris):
-                        print("".join(["Warning: ", gnss, str(prn),
-                                       " IODE not found. Considering the ",
-                                       "first ephemeris block."]))
-                        idx = 0
+                # GPS/Galileo/QZSS: find closest IODE
+                closest_diff = abs(ephemeris.list_of_ephemeris[0].iode - iode)
+                for check_idx in range(len(ephemeris.list_of_ephemeris)):
+                    iode_diff = abs(ephemeris.list_of_ephemeris[check_idx].iode - iode)
+                    if iode_diff == 0:
+                        idx = check_idx
                         break
+                    elif iode_diff < closest_diff:
+                        closest_idx = check_idx
+                        closest_diff = iode_diff
+                else:
+                    # No exact match, use closest IODE
+                    if closest_diff > 0 and DEBUG_EPHEMERIS_WARNINGS:
+                        print("".join(["Warning: ", gnss, str(prn),
+                                       " IODE ", str(int(iode)), " not found. Using closest (IODE ",
+                                       str(int(ephemeris.list_of_ephemeris[closest_idx].iode)), ")."]))
+                    idx = closest_idx
+                    
             elif gnss == "R":
-                tb_min = ephemeris.list_of_ephemeris[idx].tb / 900 # [min]
-                while tb_min != iode:
-                    idx += 1
-                    if idx == len(ephemeris.list_of_ephemeris):
-                        print("".join(["Warning: ", gnss, str(prn),
-                                       " IODE not found. Considering the ",
-                                       "first ephemeris block."]))
-                        idx = 0
+                # GLONASS: find closest tb (in minutes)
+                tb_min_ref = iode  # iode is actually tb/900 for GLONASS
+                tb_min_0 = ephemeris.list_of_ephemeris[0].tb / 900
+                closest_diff = abs(tb_min_0 - tb_min_ref)
+                
+                for check_idx in range(len(ephemeris.list_of_ephemeris)):
+                    tb_min = ephemeris.list_of_ephemeris[check_idx].tb / 900
+                    tb_diff = abs(tb_min - tb_min_ref)
+                    if tb_diff == 0:
+                        idx = check_idx
                         break
-                    tb_min = ephemeris.list_of_ephemeris[idx].tb / 900 # [min]
+                    elif tb_diff < closest_diff:
+                        closest_idx = check_idx
+                        closest_diff = tb_diff
+                else:
+                    # No exact match, use closest tb
+                    if closest_diff > 0 and DEBUG_EPHEMERIS_WARNINGS:
+                        print("".join(["Warning: ", gnss, str(prn),
+                                       " tb ", str(int(tb_min_ref * 900)), " not found. Using closest (tb ",
+                                       str(int(ephemeris.list_of_ephemeris[closest_idx].tb)), ")."]))
+                    idx = closest_idx
+                    
             elif gnss == "C":
-                while np.mod(ephemeris.list_of_ephemeris[idx].toc / 720, 240) != iode:
-                    idx += 1
-                    if idx == len(ephemeris.list_of_ephemeris):
-                        print("".join(["Warning: ", gnss, str(prn),
-                                       " IODE not found. Considering the ",
-                                       "first ephemeris block."]))
-                        idx = 0
+                # BeiDou: calculate IODE from toc per spec (DF541)
+                # IODE = (toc/720) Mod 240
+                closest_idx = 0
+                iode_ref = iode
+                iode_0 = int((ephemeris.list_of_ephemeris[0].toc / 720) % 240)
+                closest_diff = abs(iode_0 - iode_ref)
+                
+                for check_idx in range(len(ephemeris.list_of_ephemeris)):
+                    iode_calc = int((ephemeris.list_of_ephemeris[check_idx].toc / 720) % 240)
+                    iode_diff = abs(iode_calc - iode_ref)
+                    if iode_diff == 0:
+                        idx = check_idx
                         break
+                    elif iode_diff < closest_diff:
+                        closest_idx = check_idx
+                        closest_diff = iode_diff
+                else:
+                    # No exact match, use closest IODE
+                    if closest_diff > 0 and DEBUG_EPHEMERIS_WARNINGS:
+                        iode_closest = int((ephemeris.list_of_ephemeris[closest_idx].toc / 720) % 240)
+                        print("".join(["Warning: ", gnss, str(prn),
+                                       " IODE ", str(int(iode_ref)), " not found. Using closest (IODE ",
+                                       str(iode_closest), ")."]))
+                    idx = closest_idx
             else:
                 print("".join(["Warning: ", gnss, " not implemented yet."]))
 
         eph_out = ephemeris.list_of_ephemeris[idx]
+        
+        # Store in cache if enabled
+        if cache_key is not None:
+            self.eph_cache[cache_key] = eph_out
+        
         return eph_out
+    
+    def get_cache_stats(self):
+        """Return ephemeris cache statistics for performance monitoring"""
+        if self.eph_cache is None:
+            return None
+        total = self.cache_hits + self.cache_misses
+        if total == 0:
+            return {'hits': 0, 'misses': 0, 'ratio': 0, 'size': 0}
+        return {
+            'hits': self.cache_hits,
+            'misses': self.cache_misses,
+            'ratio': self.cache_hits / total if total > 0 else 0,
+            'size': len(self.eph_cache)
+        }
 
     def __repr__(self):
         strg = ('Class of objects containing the GNSS ephemeris ' +

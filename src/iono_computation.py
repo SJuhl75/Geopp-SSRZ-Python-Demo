@@ -25,6 +25,7 @@
 import math
 import numpy as np
 from numpy import linalg as LA
+import sys
 import space_time_trafo as trafo
 import interp_module as interp
 import pierce_point as pp
@@ -64,6 +65,8 @@ class IonoComputation:
             - gsi_ppo   : global satellite-dependent PPO
 
         """
+        print(f"[IONO-INIT-DEBUG] Initializing IonoComputation for {prn} | iono_type={iono_type} | f1={f1/1e6:.3f} MHz", file=sys.stderr, flush=True)
+        
         if md is None:
             self.md = None
         else:
@@ -85,6 +88,9 @@ class IonoComputation:
         self.stec_corr_f1 = 0
         self.stec = 0
         self.strg = ''
+        # Additional debugging logs for prn and inputs
+        #print("Debug: prn =", prn)
+        #print("Debug: Inputs to IonoComputation - epoch:", epoch, ", state:", state, ", rec:", rec, ", system:", system)
         # select the type of iono parameter to compute
         if iono_type == 'gvi':
             iono = ssr
@@ -188,9 +194,23 @@ class IonoComputation:
             sv_array = self.ssr.sv_array
             isys = np.nan
             sat_list = []
+            #print("Debug: iono_type='gsi' or 'rsi', prn =", prn)
+            #print("Debug: sv_array =", sv_array)
             for isys, sat_list in enumerate(sv_array):
-                if sat_list[0][0] == prn[0]:
-                    break
+            #    print(f"Debug: Processing sv_array[{isys}] = {sat_list}")
+                # Ensure sat_list is not empty before accessing elements
+                if not sat_list or len(sat_list) == 0:
+                    print(f"Warning: sat_list at index {isys} is empty. Skipping.")
+                    continue
+                
+                # Check if sat_list[0] exists and has the expected structure
+                if len(sat_list[0]) > 0:
+                    #print(f"Debug: sat_list[0][0] = {sat_list[0][0]}, prn[0] = {prn[0]}")
+                    if sat_list[0][0] == prn[0]:
+                        #print(f"Debug: Found matching sat_list at isys={isys}")
+                        break
+                else:
+                    print(f"Warning: sat_list[0] is empty at index {isys}.")
             isat = np.nan
             for isat, sat in enumerate(sat_list):
                 if sat == prn:
@@ -246,9 +266,24 @@ class IonoComputation:
                 sv_array = self.ssr.sv_array
                 isys = np.nan
                 sat_list = []
+                #print("Debug: iono_type='gri', prn =", prn)
+                #print("Debug: sv_array =", sv_array)
                 for isys, sat_list in enumerate(sv_array):
-                    if sat_list[0][0] == prn[0]:
-                        break
+                    #print(f"Debug: Processing sv_array[{isys}] = {sat_list}")
+                    # Check if sat_list is empty
+                    if not sat_list or len(sat_list) == 0:
+                        #print(f"Warning: sat_list at index {isys} is empty. Skipping.")
+                        continue
+                    
+                    # Check if sat_list[0] exists and has the expected structure
+                    #if len(sat_list[0]) > 0:
+                        #print(f"Debug: sat_list[0][0] = {sat_list[0][0]}, prn[0] = {prn[0]}")
+                    #    if sat_list[0][0] == prn[0]:
+                            #print(f"Debug: Found matching sat_list at isys={isys}")
+                    #        break
+                    #else:
+                        #print(f"Warning: sat_list[0] is empty at index {isys}.")
+                
                 isat = np.nan
                 for isat, sat in enumerate(sat_list):
                     if sat == prn:
@@ -563,19 +598,28 @@ class IonoComputation:
         """ Method to compute the influence of the gridded ionosphere
             for the user location through interpolation based on IDW.
         """
-        # get gridded ionosphere
+        # Save original indices before they get shadowed by loops
+        grid_idx = ii
+        sat_idx = jj
+        
+        # get gridded ionosphere DATA - comes from SSR message decoded grid values
         data = self.ssr.grid_values[ii][jj]
-        # get grid llh from metadata
+        # Count NaN values in data
+        n_valid = np.sum(~np.isnan(data))
+        n_nan = np.sum(np.isnan(data))
+        print(f"[GRI-DATA-SOURCE] Data from SSR message: grid_values[{grid_idx}][{sat_idx}] | Total: {len(data)} values | Valid: {n_valid} | NaN: {n_nan}", file=sys.stderr, flush=True)
+        
+        # get grid llh from metadata - ONLY for the specific grid at grid_idx
         grid_list = self.ssr.md_grid.grid_blk_list
         lat = []
         lon = []
         hgt = []
-        for ii in range(len(grid_list)):  # loop over the number of grids
-            chain_blk = grid_list[ii].chain_blk
-            for jj in range(len(chain_blk)):  # loop over the number of chains
-                lat = np.append(lat, chain_blk[jj].lat)
-                lon = np.append(lon, chain_blk[jj].lon)
-                hgt = np.append(hgt, chain_blk[jj].hgt)
+        # Extract ONLY the specific grid at grid_idx, not all grids
+        chain_blk = grid_list[grid_idx].chain_blk
+        for jj in range(len(chain_blk)):  # loop over the number of chains in this grid
+            lat = np.append(lat, chain_blk[jj].lat)
+            lon = np.append(lon, chain_blk[jj].lon)
+            hgt = np.append(hgt, chain_blk[jj].hgt)
         # define rerefence for the local coordinates
         lat0 = self.rec_llh[0]
         lon0 = self.rec_llh[1]
@@ -584,6 +628,16 @@ class IonoComputation:
         lonq = self.rec_llh[1]
         hei0 = self.rec_llh[2]
         [x0, y0, z0] = trafo.ell2cart(lat0, lon0, hei0)
+        # Import DEBUG_COORD_TRACE flag
+        try:
+            import do_ssrz_demo
+            debug_coord_trace = getattr(do_ssrz_demo, 'DEBUG_COORD_TRACE', False)
+        except (ImportError, AttributeError):
+            debug_coord_trace = False
+        if debug_coord_trace:
+            print(f"[GRI-COORD-TRACE] Reference point: lat0={lat0:.6f}°, lon0={lon0:.6f}°, h0={hei0:.1f}m", file=sys.stderr, flush=True)
+            print(f"[GRI-COORD-TRACE] Reference ECEF: X0={x0:.3f}m, Y0={y0:.3f}m, Z0={z0:.3f}m", file=sys.stderr, flush=True)
+        
         E = []
         N = []
         lat_deg = []
@@ -606,6 +660,8 @@ class IonoComputation:
                     dy * np.cos(np.deg2rad(lon_pt)))
             E = np.append(E, east)
             N = np.append(N, north)
+            if ii < 3 and debug_coord_trace:  # Show first 3 conversions for verification
+                print(f"[GRI-COORD-TRACE] Grid[{ii}]: lat={lat_pt:.6f}°, lon={lon_pt:.6f}° -> ECEF: X={x:.3f}, Y={y:.3f}, Z={z:.3f} -> dX={dx:.3f}, dY={dy:.3f}, dZ={dz:.3f} -> E={east:.3f}, N={north:.3f}", file=sys.stderr, flush=True)
         # define the query point in the local system
         [xq, yq, zq] = trafo.ell2cart(latq, lonq, 0.0)
         dxq = xq - x0
@@ -617,18 +673,127 @@ class IonoComputation:
         eastq = (-dxq * np.sin(np.deg2rad(lonq)) +
                  dyq * np.cos(np.deg2rad(lonq)))
         query = np.array([[eastq, northq]])
-        # grid creation
-        grid_en = np.array([[E[ii], N[ii]] for ii in range(len(E))])
-        # directions
-        directions = np.array([[E[i] - query[0][0],
-                                N[i] - query[0][1]] for i in range(len(E))])
+        # grid creation - MATCH grid points to DATA VALUES (exclude NaN) by proximity
+        # Extract all grid points first
+        all_E = np.array(E)
+        all_N = np.array(N)
+        
+        # IMPORTANT: Filter out NaN values from data BEFORE matching to grid points
+        valid_mask = ~np.isnan(data)
+        valid_data = data[valid_mask]
+        n_valid_data = len(valid_data)
+        n_grid_points = len(all_E)
+        
+        #print(f"[GRI-INTERP-MATCH] Filtering NaN values: {len(data) - n_valid_data} NaN filtered out, keeping {n_valid_data} valid data values", file=sys.stderr, flush=True)
+        #print(f"[GRI-INTERP-MATCH] Matching {n_valid_data} VALID data values to {n_grid_points} grid points by spatial proximity", file=sys.stderr, flush=True)
+        
+        if n_grid_points < n_valid_data:
+            # Not enough grid points for all valid data values - use what we have
+            print(f"[GRI-INTERP-MATCH] WARNING: Fewer grid points ({n_grid_points}) than valid data values ({n_valid_data}), using all available", file=sys.stderr, flush=True)
+            grid_en = np.array([[all_E[ii], all_N[ii]] for ii in range(n_grid_points)])
+            matched_data = valid_data[:n_grid_points]
+        elif n_grid_points == n_valid_data:
+            # Exact match - use all points in order
+            grid_en = np.array([[all_E[ii], all_N[ii]] for ii in range(n_grid_points)])
+            matched_data = valid_data
+        else:
+            # More grid points than valid data values - select nearest points
+            # Import CALC_QUERY_POINT flag to determine selection method
+            try:
+                import do_ssrz_demo
+                calc_query_point = getattr(do_ssrz_demo, 'CALC_QUERY_POINT', True)
+            except (ImportError, AttributeError):
+                calc_query_point = True  # Default to query point selection
+            
+            if calc_query_point:
+                # SELECT BY DISTANCE TO QUERY POINT (user location)
+                distances_to_point = np.sqrt((all_E - query[0][0])**2 + (all_N - query[0][1])**2)
+                selection_method = "query-point"
+            else:
+                # SELECT BY DISTANCE TO GRID CENTROID (densest cluster)
+                centroid_E = np.nanmean(all_E)
+                centroid_N = np.nanmean(all_N)
+                distances_to_point = np.sqrt((all_E - centroid_E)**2 + (all_N - centroid_N)**2)
+                selection_method = "centroid"
+            
+            # Select indices of closest n_valid_data grid points
+            closest_grid_indices = np.argsort(distances_to_point)[:n_valid_data]
+            closest_grid_indices = np.sort(closest_grid_indices)  # Keep original order
+            
+            # Extract the selected grid points by their indices
+            grid_en = np.array([[all_E[idx], all_N[idx]] for idx in closest_grid_indices])
+            # Use only the valid data values
+            matched_data = valid_data
+            print(f"[GRI-INTERP-MATCH] Selected {n_valid_data} closest grid points from {n_grid_points} available by {selection_method} (CALC_QUERY_POINT={calc_query_point}) (grid indices: {closest_grid_indices})", file=sys.stderr, flush=True)
+        
+        # directions - calculate from matched grid points
+        directions = np.array([[grid_en[i][0] - query[0][0],
+                                grid_en[i][1] - query[0][1]] for i in range(len(grid_en))])
         distances = []
         for ii in range(len(directions)):
             distances = np.append(distances, np.linalg.norm(directions[ii]))
         # compute 2D interpolation
-        values = np.array([[data[ii]] for ii in range(len(data))])
+        # Check if there's any valid data to interpolate
+        if len(matched_data) == 0:
+            print(f"[GRI-INTERP-DEBUG] grid_idx={grid_idx} sat_idx={sat_idx} | Original data: {len(data)} | Valid data: {len(matched_data)} | SKIPPING INTERPOLATION - no valid data | Query: {query}", file=sys.stderr, flush=True)
+            print(f"[GRI-INTERP-DETAIL] Query point: lat={latq:.6f}°, lon={lonq:.6f}° (E, N)=({query[0][0]:.6e}, {query[0][1]:.6e}) m", file=sys.stderr, flush=True)
+            return np.nan
+        
+        values = np.array([[matched_data[ii]] for ii in range(len(matched_data))])
+        print(f"[GRI-INTERP-DEBUG] grid_idx={grid_idx} sat_idx={sat_idx} | Original data: {len(data)} | Valid data: {len(matched_data)} | Grid points matched: {len(grid_en)} | Values shape: {values.shape} | Query: {query}", file=sys.stderr, flush=True)
+        
+        # DETAILED DEBUG: Show grid points and values (all valid, no NaN)
+        print(f"[GRI-INTERP-DETAIL] Query point: lat={latq:.6f}°, lon={lonq:.6f}° (E, N)=({query[0][0]:.6e}, {query[0][1]:.6e}) m", file=sys.stderr, flush=True)
+        #print(f"[GRI-INTERP-DETAIL] Grid points and corresponding VALID data values (NaN filtered out):", file=sys.stderr, flush=True)
+        
+        # Calculate distances for all matched points to track min/max
+        all_distances = []
+        for idx in range(len(grid_en)):
+            dist_to_query = np.sqrt((grid_en[idx][0] - query[0][0])**2 + (grid_en[idx][1] - query[0][1])**2)
+            all_distances.append(dist_to_query)
+            # Find original grid index in all_E/all_N for this matched point
+            orig_idx = None
+            for orig in range(len(all_E)):
+                if np.isclose(all_E[orig], grid_en[idx][0]) and np.isclose(all_N[orig], grid_en[idx][1]):
+                    orig_idx = orig
+                    break
+            #if orig_idx is not None:
+            #    print(f"[GRI-INTERP-DETAIL]   [{idx:2d}] grid_orig[{orig_idx:2d}] | lat_deg={lat_deg[orig_idx]:10.6f}° lon_deg={lon_deg[orig_idx]:11.6f}° | E={grid_en[idx][0]:12.6e} N={grid_en[idx][1]:12.6e} | data={matched_data[idx]:10.6f} | dist={dist_to_query:.6e}", file=sys.stderr, flush=True)
+            #else:
+            #    print(f"[GRI-INTERP-DETAIL]   [{idx:2d}] [orig unknown] | E={grid_en[idx][0]:12.6e} N={grid_en[idx][1]:12.6e} | data={matched_data[idx]:10.6f} | dist={dist_to_query:.6e}", file=sys.stderr, flush=True)
+        
+        # Summary of selection range with grid coordinate bounds
+        if len(all_distances) > 0:
+            min_dist = np.min(all_distances)
+            max_dist = np.max(all_distances)
+            mean_dist = np.mean(all_distances)
+            # Calculate grid coordinate bounds from selected points
+            selected_lats = []
+            selected_lons = []
+            for idx in range(len(grid_en)):
+                for orig in range(len(all_E)):
+                    if np.isclose(all_E[orig], grid_en[idx][0]) and np.isclose(all_N[orig], grid_en[idx][1]):
+                        selected_lats.append(lat_deg[orig])
+                        selected_lons.append(lon_deg[orig])
+                        break
+            if selected_lats and selected_lons:
+                min_lat, max_lat = np.min(selected_lats), np.max(selected_lats)
+                min_lon, max_lon = np.min(selected_lons), np.max(selected_lons)
+                grid_id = grid_list[grid_idx].id
+                print(f"[GRI-INTERP-DETAIL] SELECTION RANGE: grid_id={grid_id} | min_dist={min_dist:.6e} m, max_dist={max_dist:.6e} m, mean_dist={mean_dist:.6e} m, span={max_dist-min_dist:.6e} m | grid_lat={min_lat:.4f}°...{max_lat:.4f}°, grid_lon={min_lon:.4f}°...{max_lon:.4f}°", file=sys.stderr, flush=True)
+            else:
+                grid_id = grid_list[grid_idx].id
+                print(f"[GRI-INTERP-DETAIL] SELECTION RANGE: grid_id={grid_id} | min_dist={min_dist:.6e} m, max_dist={max_dist:.6e} m, mean_dist={mean_dist:.6e} m, span={max_dist-min_dist:.6e} m", file=sys.stderr, flush=True)
+        
         interpolation = interp.Interpolator2D(grid_en, values)
-        interpolation.IDW(query)
+        # Import DEBUG_IDW from do_ssrz_demo module
+        try:
+            import do_ssrz_demo
+            debug_idw = getattr(do_ssrz_demo, 'DEBUG_IDW', False)
+        except (ImportError, AttributeError):
+            debug_idw = False
+        interpolation.IDW(query, debug=debug_idw)
         vtec_interp = interpolation.results
+        print(f"[GRI-INTERP-DEBUG] Result: {vtec_interp}", file=sys.stderr, flush=True)
 
         return vtec_interp

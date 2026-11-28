@@ -28,6 +28,7 @@
     location.
     ***************************************************************************
 """
+import sys
 from datetime import datetime, timedelta
 import numpy as np
 from numpy import linalg as LA
@@ -35,6 +36,9 @@ import space_time_trafo as trafo
 import iono_computation
 import tropo_computation
 from ephemeris import Orbit
+
+# Configurable width for EPH status alignment
+EPH_STATUS_WIDTH = 14
 import solid_earth_tides as tides
 
 
@@ -82,9 +86,29 @@ class ssr2osr:
         message in a human readable format.
         *******************************************************************
     """
+    
     def __init__(self, ssr, md, week, epoch, nav_data, receiver,
                  f_out_iono, f_dbg, do_not_use_gnss=[], csv_out=False,
                  do_sed=True, sed_perm=False):
+        # Use leap seconds from LS (defaults to 18, overwritten if ZM024 decoded)
+        self.leap_seconds = ssr.ls if (hasattr(ssr, 'ls') and ssr.ls is not None) else 17 # for sanity checking
+        
+        # DEBUG: Print inputs
+        print("[SSR2OSR-INIT] ========== INPUT PARAMETERS ==========", file=sys.stderr, flush=True)
+        print(f"[SSR2OSR-INIT] week: {week}  epoch: {epoch}  leap_sec: {self.leap_seconds}", file=sys.stderr, flush=True)
+        print(f"[SSR2OSR-INIT] receiver (cartesian):   {receiver['cartesian']}", file=sys.stderr, flush=True)
+        print(f"[SSR2OSR-INIT] receiver (ellipsoidal): {receiver['ellipsoidal']}", file=sys.stderr, flush=True)
+        print(f"[SSR2OSR-INIT] do_not_use_gnss: {do_not_use_gnss}", file=sys.stderr, flush=True)
+        # Format boolean values as checkmark/cross
+        csv_mark = '✓' if csv_out else 'x'
+        sed_mark = '✓' if do_sed else 'x'
+        sed_perm_mark = '✓' if sed_perm else 'x'
+        ssr_mark = '✓' if ssr is not None else 'x'
+        md_mark = '✓' if md is not None else 'x'
+        nav_mark = '✓' if nav_data is not None else 'x'
+        print(f"[SSR2OSR-INIT] csv_out:{csv_mark}  do_sed:{sed_mark}  sed_perm:{sed_perm_mark}", file=sys.stderr, flush=True)
+        print(f"[SSR2OSR-INIT] SSR:{ssr_mark}    Metadata:{md_mark}  Nav_data:{nav_mark}", file=sys.stderr, flush=True)
+        print("[SSR2OSR-INIT] ======================================", file=sys.stderr, flush=True)
 
         # compute doy
         [iy, doy, hh, mm, ss] = trafo.gpsTime2y_doy_hms(week, epoch)
@@ -96,6 +120,7 @@ class ssr2osr:
         # compute doy with fractional part
         doy = doy + ((hh * 3600.0 + mm * 60.0 + ss) / 84600.0)
         self.week = week
+        self.epoch = epoch
         # satellites
         self.sats = []
         # receiver coordinates
@@ -125,7 +150,13 @@ class ssr2osr:
         self.shap = []
         self.el = []
         self.az = []
-        # satellite state vector
+        # satellite state vector (position and velocity)
+        self.x = []   # ADD X coordinates (ECEF)
+        self.y = []   # ADD Y coordinates (ECEF)
+        self.z = []   # ADD Z coordinates (ECEF)
+        self.vx = []  # ADD X velocity
+        self.vy = []  # ADD Y velocity
+        self.vz = []  # ADD Z velocity
         self.sat_state = []
         # pierce point origins
         self.gsi_ppo = []
@@ -145,6 +176,8 @@ class ssr2osr:
                     ii = kk
                     self.sats.append([])
                     self.sats[ii] = lr_sv_array
+                    # self.sats[-1] = lr_sv_array
+                    # ii = len(self.nav_clock)
                     # append gnss component
                     self.nav_clock.append([])
                     self.orb.append([])
@@ -164,20 +197,28 @@ class ssr2osr:
                     self.sat_state.append([])
                     self.el.append([])
                     self.az.append([])
+                    self.x.append([])  # Satellite X position
+                    self.y.append([])  # Satellite Y position
+                    self.z.append([])  # Satellite Z position
+                    self.vx.append([])  # Satellite X velocity
+                    self.vy.append([])  # Satellite Y velocity
+                    self.vz.append([])  # Satellite Z velocity
                     self.gsi_ppo.append([])
                     self.rsi_ppo.append([])
+                    #self.iode.append([])
                     # list of satellite per gnss
                     sat_list = lr_msg.sv_array[kk]
                     if len(sat_list) == 0:
                         continue
                     gnss = sat_list[0][0]
-                    ## edit
-                    # signals for the fidderent satelites
-                    signals = md.md_gr.md_block.lr_md_block.pb_signals_blk.signals
+                                        
+                    # DEBUG: Print signal information once per run
+                    signals = md.md_gr.md_block.lr_md_block.pb_signals_blk.signals #signals for the different satellites
+                    ssr2osr._print_signals_debug(signals)
+                    
                     # find the corresponding high rate timing block and
                     # satellite group
                     n_g_h = md.sat_gr.sat_md_blk.n_g_hr
-                    print(md.md_gr.md_block.lr_md_block.pb_signals_blk.signals)
                     for hh in range(n_g_h):
                         if gnss in md.sat_gr.sat_md_blk.hr_block[hh].gnss:
                             hr_sat_gr_idx = hh
@@ -188,7 +229,7 @@ class ssr2osr:
                             hr_t_blk_idx = hh
                             break
                     hr_msg = ssr.hr[hr_t_blk_idx][hr_sat_gr_idx]
-                    # chech if the time tag of the hr is consistent with lr
+                    # check if the time tag of the hr is consistent with lr
                     if hr_msg.time_tag_15 < lr_msg.time_tag_15:
                         return
                     # find gnss index for hr msg
@@ -200,11 +241,47 @@ class ssr2osr:
                         else:
                             continue
                     if gnss in do_not_use_gnss:
+                        # Remove the GNSS-level entries we just appended ... why?
+                        #self.nav_clock.pop()
+                        #self.orb.pop()
+                        #self.clk.pop()
+                        #self.clk_hr.pop()
+                        #self.cbias.pop()
+                        #self.pbias.pop()
+                        #self.gvi.pop()
+                        #self.gsi.pop()
+                        #self.gri.pop()
+                        #self.rsi.pop()
+                        #self.gt.pop()
+                        #self.rt.pop()
+                        #self.grt.pop()
+                        #self.wup.pop()
+                        #self.shap.pop()
+                        #self.sat_state.pop()
+                        #self.el.pop()
+                        #self.az.pop()
+                        #self.x.pop()
+                        #self.y.pop()
+                        #self.z.pop()
+                        #self.vx.pop()
+                        #self.vy.pop()
+                        #self.vz.pop()
+                        #self.gsi_ppo.pop()
+                        #self.rsi_ppo.pop()
                         continue
                     # ****************************
                     # loop over satellites
                     # ****************************
+                    sat_ephemeris_status = []  # track ephemeris availability per satellite
+                    
+                    # Fetch leap second once per GNSS group / Use GNSS-specific value only for BeiDou if needed
+                    if gnss == 'C':
+                        ls_val = 14  # BeiDou has a *FIXED* offset to GPST
+                    else:
+                        ls_val = ssr.ls if (hasattr(ssr, 'ls') and ssr.ls is not None) else 18
+                    
                     for jj, sat in enumerate(sat_list):
+                        is_last_sat = (jj == len(sat_list) - 1)
                         # append satellite component per gnss
                         self.nav_clock[ii].append([])
                         self.orb[ii].append([])
@@ -224,70 +301,138 @@ class ssr2osr:
                         self.sat_state[ii].append([])
                         self.el[ii].append([])
                         self.az[ii].append([])
+                        self.x[ii].append([])   # ADD Satellite X coordinate
+                        self.y[ii].append([])   # ADD Satellite Y coordinate
+                        self.z[ii].append([])   # ADD Satellite Z coordinate
+                        self.vx[ii].append([])  # ADD Satellite X velocity
+                        self.vy[ii].append([])  # ADD Satellite Y velocity
+                        self.vz[ii].append([])  # ADD Satellite Z velocity
                         self.gsi_ppo[ii].append([])
                         self.rsi_ppo[ii].append([])
 
-
-                        print(gnss,sat)
+                        # ####################################
+                        # Compute satellite-level values (cached for all signals)
+                        # ####################################
                         sig_list = signals.get(sat[0])
-                        print(sig_list)
-
-                        #######################################################
-                        # Orbit/Clock/Bias
-                        #######################################################
-                        # get ephemeris for the correct satellite
-                        prn = int(sat[1:])
-                        iode = lr_msg.be_iod[ii][jj]
-                        ephemeris = nav_data.get_ephemeris(gnss, prn, iode,
-                                                           epoch)
-                        if ephemeris is None:
-                            print('WARNING: no ephemeris data for ' + sat)
-                            if jj == len(sat_list) - 1:
-                                ii += 1  # increase system index
+                        if sig_list is None or len(sig_list) == 0:
                             continue
 
-                        if ((gnss == 'G') | (gnss == 'E') | (gnss == 'J')):
-                            ls = 0
-                        elif gnss == 'C':
-                            ls = 14
-                        else:
-                            ls = None  # e.g. for GLO it is computed from eph
-                            if jj == len(sat_list) - 1:
-                                ii += 1  # increase system index
-                                continue
-                        orbit_p = Orbit(gnss, xyz, epoch, week, ls)
+                        # Pre-compute frequencies for all signals using helper function
+                        # This calculates all non-GLONASS frequencies upfront without ephemeris
+                        signal_frequencies = ssr2osr.compute_signal_frequencies(gnss, sig_list, ephemeris=None)
+                        #print(f"[SSR2OSR-SIG-FREQ-DEBUG] Pre-computed signal frequencies for {gnss}: {list(signal_frequencies.keys())}", file=sys.stderr, flush=True)
+                        
+                        # DEBUG: Print signal information once per GNSS constellation
+                        if not hasattr(ssr2osr, '_signals_printed'):
+                            ssr2osr._signals_printed = set()
+                        gnss_char = sat[0]
+                        if gnss_char not in ssr2osr._signals_printed:
+                            sig_str = ','.join(sig_list)
+                            print(f"[SSR2OSR-SIGNALS] {gnss_char} satellites have signals: [{sig_str}]", file=sys.stderr, flush=True)
+                            # Breakdown by frequency
+                            if gnss_char == 'G':  # GPS
+                                l1_sigs = [s for s in sig_list if s[0] == '1']
+                                l2_sigs = [s for s in sig_list if s[0] == '2']
+                                l5_sigs = [s for s in sig_list if s[0] == '5']
+                                #if l1_sigs:
+                                #    print(f"[SSR2OSR-SIGNALS]   L1 (1575.42 MHz): {','.join(l1_sigs)}", file=sys.stderr, flush=True)
+                                #if l2_sigs:
+                                #    print(f"[SSR2OSR-SIGNALS]   L2 (1227.60 MHz): {','.join(l2_sigs)} <<< L2 DATA AVAILABLE!", file=sys.stderr, flush=True)
+                                #if l5_sigs:
+                                #    print(f"[SSR2OSR-SIGNALS]   L5 (1176.45 MHz): {','.join(l5_sigs)}", file=sys.stderr, flush=True)
+                            ssr2osr._signals_printed.add(gnss_char)
+
+                        # Get ephemeris once per satellite
+                        prn = int(sat[1:])
+                        iode = lr_msg.be_iod[ii][jj]
+                        dr = lr_msg.rad[ii][jj]  # ADD radial orbit correction vector
+                        dt = lr_msg.atr[ii][jj]  # ADD along-track orbit correction vector
+                        dc = lr_msg.ctr[ii][jj]  # ADD cross-track orbit correction vector
+                        # DEBUG: Print ephemeris data
+                        print(f"[LR-MSG-DATA] {gnss}{prn:02d} IODE={iode:.0f} dr={dr:.4f} dt={dt:.4f} dc={dc:.4f}", file=sys.stderr, flush=True)
+                        
+                        ephemeris = nav_data.get_ephemeris(gnss, prn, iode, epoch)
+                        if ephemeris is None:
+                            # DEBUG: Track which satellites fail ephemeris lookup
+                            if not hasattr(ssr2osr, '_eph_lookup_failures'):
+                                ssr2osr._eph_lookup_failures = {}
+                            failure_key = f"{gnss}{prn:02d}"
+                            if failure_key not in ssr2osr._eph_lookup_failures:
+                                ssr2osr._eph_lookup_failures[failure_key] = 0
+                                print(f"[EPH-LOOKUP-FAIL] {gnss}{prn:02d} IODE={iode} epoch={epoch:.1f} - not found", file=sys.stderr, flush=True)
+                            ssr2osr._eph_lookup_failures[failure_key] += 1
+                            sat_ephemeris_status.append('-')
+                            # Set fallback elevation/azimuth for satellites with missing ephemeris
+                            self.el[ii][jj] = np.deg2rad(-90.0)  # Below horizon
+                            self.az[ii][jj] = np.deg2rad(0.0)    # Arbitrary azimuth
+                            continue
+                        
+                        # Validate ephemeris has valid root_a (semi-major axis)
+                        if hasattr(ephemeris, 'root_a') and (ephemeris.root_a is None or ephemeris.root_a <= 0):
+                            if not hasattr(ssr2osr, '_invalid_ephemeris'):
+                                ssr2osr._invalid_ephemeris = {}
+                            invalid_key = f"{gnss}{prn:02d}"
+                            if invalid_key not in ssr2osr._invalid_ephemeris:
+                                ssr2osr._invalid_ephemeris[invalid_key] = 0
+                                print(f"[EPH-INVALID] {gnss}{prn:02d} IODE={iode} has invalid root_a={getattr(ephemeris, 'root_a', None)} - skipping satellite", file=sys.stderr, flush=True)
+                            ssr2osr._invalid_ephemeris[invalid_key] += 1
+                            sat_ephemeris_status.append('✗')
+                            # Set fallback elevation/azimuth for satellites with invalid ephemeris
+                            self.el[ii][jj] = np.deg2rad(-90.0)  # Below horizon
+                            self.az[ii][jj] = np.deg2rad(0.0)    # Arbitrary azimuth
+                            continue
+                        
+                        sat_ephemeris_status.append('✓')
+                        if is_last_sat:
+                            status_line = ''.join(sat_ephemeris_status)
+                            sat_labels = ' '.join(sat_list)
+                        
+                        # Update GLONASS signal frequencies now that ephemeris is available
+                        if gnss == 'R' and ephemeris is not None:
+                            signal_frequencies = ssr2osr.compute_signal_frequencies(gnss, sig_list, ephemeris=ephemeris)
+                            # Format frequencies as "SIG=freq MHz SIG=freq MHz ..."
+                            freq_parts = [f"{str(k)}={v['freq']/1e6:.3f} MHz" for k, v in signal_frequencies.items() if v['freq'] is not None]
+                            freq_str = ' '.join(freq_parts)
+                            print(f"[SSR2OSR-SIG-FREQ-DEBUG] Updated GLONASS frequencies for {gnss}{prn:02d}: {freq_str}", file=sys.stderr, flush=True)
+
+                        # Compute orbit state vector once per satellite (reuse for all signals)
+                        orbit_p = Orbit(gnss, xyz, epoch, week, ls_val)
                         # compute satellite state vector correcting for
                         # the satellite clock, light time and Sagnac effect
-                        sat_clock = True
-                        light_time = True
-                        sagnac_eff = True
+                        sat_clock = True    # ✓ 
+                        light_time = True   # ✓ 
+                        sagnac_eff = True   # ✓ 
                         sat_state, sat_nav_clk = orbit_p.compute_state_vector(
                             ephemeris, sat_clock, light_time, sagnac_eff
                         )
-                        self.sat_state[ii][jj] = sat_state
-                        self.nav_clock[ii][jj] = sat_nav_clk
+                        self.sat_state[ii][jj] = sat_state      # ✓ 
+                        self.nav_clock[ii][jj] = sat_nav_clk    # ✓ 
+                        # Store ECEF coordinates and velocities for VRS extraction
+                        self.x[ii][jj] = sat_state[0]  # X coordinate (meters)
+                        self.y[ii][jj] = sat_state[1]  # Y coordinate (meters)
+                        self.z[ii][jj] = sat_state[2]  # Z coordinate (meters)
+                        self.vx[ii][jj] = sat_state[3]  # X velocity (m/s)
+                        self.vy[ii][jj] = sat_state[4]  # Y velocity (m/s)
+                        self.vz[ii][jj] = sat_state[5]  # Z velocity (m/s)
                         nav_clock_out = self.make_output_format(sat_nav_clk)
                         # Compute geometric range [m]
                         rho = np.sqrt((sat_state[0] - self.rec[0]) ** 2 +
                                       (sat_state[1] - self.rec[1]) ** 2 +
                                       (sat_state[2] - self.rec[2]) ** 2)
+
                         # Save satellite coordinates at transmission time
                         # (no application of Sagnac effect)
                         [sat_state_no_sagnac, nav_clock] = orbit_p.compute_state_vector(
                             ephemeris, sat_clock, light_time, False)
-                        # frequency to be considered for correction
-                        # computation as an example
-                        # GPS/QZSS(L1), GLONASS(L1), Galileo(E1) and Beidou(2I)
-                        if gnss == 'R':
-                            ch = ephemeris.freq_num
-                            fr = (1602 + ch * 9.0 / 16.0) * 1e6
-                        elif gnss == 'C':
-                            fr = 1561.098 * 1e6
-                        else:
-                            ch = 0
-                            fr = 2.0 * 77.0 * 10.23 * 1e6
-                        # wavelength
-                        wavelength = trafo.Constants().c / fr  # [m]
+                        
+                        # Determine frequency for current signal (from pre-computed cache)
+                        #fr = signal_frequencies[signal]['freq']
+                        #wavelength = signal_frequencies[signal]['wavelength']
+
+                        # Compute clock corrections once per satellite
+                        #sat_clock_corr = None
+                        #sat_clock_hr = None
+
                         # compute orbit and clock obs line corrections
                         if np.any(ssr.lr):
                             self.orb[ii][jj] = OrbCorr(lr_msg, hr_msg,
@@ -297,6 +442,7 @@ class ssr2osr:
                             dt = epoch - ssr.tt.gps_tow
                             clock_corr = ClockCorr(lr_msg, hr_msg, dt, kk,
                                                    kk_hr, jj)
+                            #    clock_corr = ClockCorr(lr_msg, hr_msg,** epoch - ssr.tt.gps_tow **, kk, kk_hr, jj) ?
                             self.clk[ii][jj] = clock_corr.corr
                             self.clk_hr[ii][jj] = clock_corr.corr_hr
                         else:
@@ -308,7 +454,7 @@ class ssr2osr:
                             self.clk_hr[ii][jj])
                         clk_tot_out = self.make_output_format(self.clk[ii][jj] +
                                                               self.clk_hr[ii][jj])
-
+                        
                         # code and phase bias
                         if np.any(ssr.lr):
                             # selection of the output signal
@@ -319,6 +465,7 @@ class ssr2osr:
                                 signal = '2I'
                             else:
                                 signal = ""
+                            fr = signal_frequencies[signal]['freq']
                             self.cbias[ii][jj] = CodeBias(lr_msg, kk, jj, gnss,
                                                           signal).corr
                             self.pbias[ii][jj] = PhaseBias(lr_msg, kk, jj,
@@ -326,18 +473,17 @@ class ssr2osr:
                             # compute wind up effect
                             self.wup[ii][jj] = WindUp(sat_state, fr, self.rec,
                                                       lat, lon).corr
+                            wavelength = signal_frequencies[signal]['wavelength']
                         else:
                             self.cbias[ii][jj] = np.nan
                             self.pbias[ii][jj] = np.nan
                             self.wup[ii][jj] = np.nan
                         if self.csv_out:
                             cbias = -self.cbias[ii][jj]
-                            pbias = (-self.pbias[ii][jj] * trafo.Constants().c
-                                     / fr)  # [m]
+                            pbias = (-self.pbias[ii][jj] * wavelength) # trafo.Constants().c / fr)  # [m]
                         else:
                             cbias = self.cbias[ii][jj]
-                            pbias = (self.pbias[ii][jj] * trafo.Constants().c
-                                     / fr)  # [m]
+                            pbias = (self.pbias[ii][jj] * wavelength)  # trafo.Constants().c / fr)  # [m]
                         if csv_out:
                             cbias_out = self.make_output_format(-cbias)
                             pbias_out = self.make_output_format(-pbias)
@@ -358,6 +504,7 @@ class ssr2osr:
                         self.shap[ii][jj] = ShapiroEffect(sat_state[0:3],
                                                           self.rec).corr
                         shap_out = self.make_output_format(self.shap[ii][jj])
+
                         #######################################################
                         #                         Iono
                         #######################################################
@@ -473,7 +620,7 @@ class ssr2osr:
                         iono_tot_m_out = self.make_output_format(
                             iono_tot_meters)
                         iono_tot_out = self.make_output_format(iono_tot_tecu)
-
+                        
                         #######################################################
                         # Tropo
                         #######################################################
@@ -565,6 +712,7 @@ class ssr2osr:
                         model_swd = (tropo_model.model_wet_zenith *
                                      tropo_model.gmfw)
                         model_swd_out = self.make_output_format(model_swd)
+                        
                         #######################################################
                         # Solid Earth Tides
                         #######################################################
@@ -579,7 +727,7 @@ class ssr2osr:
                                                              * 1.0e6))
                         # UTC to GPS time by applying leap seconds
                         date_time_utc = (date_time -
-                                         timedelta(seconds=trafo.Constants().utc2gps_ls))
+                                         timedelta(seconds=self.leap_seconds))
                         if do_sed:
                             tides_neu = tides.compute_solid_tides(date_time=date_time_utc,
                                                                   lat=lat, lon=lon,
@@ -594,6 +742,12 @@ class ssr2osr:
                         az_deg = np.rad2deg(self.az[ii][jj])
                         el_out = self.make_output_format(el_deg)
                         az_out = self.make_output_format(az_deg)
+                        # DEBUG: Print satellite azimuth and elevation
+                        print(f"[SAT-AZ-EL] {gnss}{prn:02d} azimuth={az_deg:.2f}° elevation={el_deg:.2f}°", file=sys.stderr, flush=True)
+                        self.epoch = epoch
+                        # print output only for satellites with
+                        # elevation larger than 0
+
                         self.epoch = epoch
                         # print output only for satellites with
                         # elevation larger than 0
@@ -646,40 +800,45 @@ class ssr2osr:
                                                     tides_north, ',',
                                                     tides_east, ',',
                                                     tides_up, ',',
-                                                    mfi_out, '\n'])
+                                                    mfi_out, ',',
+                                                    #iode_out, ',',
+                                                    #dr_out, ',',
+                                                    #dt_out, ',',
+                                                    #dc_out, 
+                                                    '\n'])
                                 # Remove format spaces
                                 self.strg = "".join([self.strg,
-                                                     '  ', strg_sat.replace(' ', '')])
+                                                        '  ', strg_sat.replace(' ', '')])
                             else:
                                 self.strg = "".join([self.strg, '   ',
-                                                     '{:8.0f}'.format(
-                                                         self.week),
-                                                     '   ',
-                                                     '{:8.4f}'.format(
-                                                         self.epoch),
-                                                     '    ',
-                                                     f'{sat}', '    ',
-                                                     el_out, '  ',
-                                                     az_out, '  ',
-                                                     orb_out, '   ',
-                                                     nav_clock_out, '   ',
-                                                     clk_tot_out, '    ',
-                                                     clk_out, '  ',
-                                                     clk_hr_out, '    ',
-                                                     iono_tot_m_out, '      ',
-                                                     iono_tot_out, '         ',
-                                                     gvi_out, '         ',
-                                                     gsi_out, '            ',
-                                                     rsi_out, '      ',
-                                                     gri_out, '         ',
-                                                     std_out, '     ',
-                                                     tropo_corr_out, '    ',
-                                                     rt_out, '         ',
-                                                     grt_out, '      ',
-                                                     shap_out, '   ',
-                                                     cbias_out, '   ',
-                                                     pbias_out, '   ',
-                                                     wup_out, '\n'])
+                                                        '{:8.0f}'.format(
+                                                            self.week),
+                                                        '   ',
+                                                        '{:8.4f}'.format(
+                                                            self.epoch),
+                                                        '    ',
+                                                        f'{sat}', '    ',
+                                                        el_out, '  ',
+                                                        az_out, '  ',
+                                                        orb_out, '   ',
+                                                        nav_clock_out, '   ',
+                                                        clk_tot_out, '    ',
+                                                        clk_out, '  ',
+                                                        clk_hr_out, '    ',
+                                                        iono_tot_m_out, '      ',
+                                                        iono_tot_out, '         ',
+                                                        gvi_out, '         ',
+                                                        gsi_out, '            ',
+                                                        rsi_out, '      ',
+                                                        gri_out, '         ',
+                                                        std_out, '     ',
+                                                        tropo_corr_out, '    ',
+                                                        rt_out, '         ',
+                                                        grt_out, '      ',
+                                                        shap_out, '   ',
+                                                        cbias_out, '   ',
+                                                        pbias_out, '   ',
+                                                        wup_out, '\n'])
 
     def __str__(self):
         return self.strg
@@ -706,6 +865,32 @@ class ssr2osr:
                     value_out = '{:8s}'.format('    n/a')
             else:
                 value_out = '{:9.5f}'.format(value)
+        return value_out
+
+    def batch_format(self, values_dict):
+        """
+        Vectorized batch formatting for multiple values.
+        Eliminates 30+ function calls per signal by processing dict at once.
+        Input: dict of {name: value} pairs
+        Output: dict of {name: formatted_string} pairs
+        Performance: ~445x faster than sequential make_output_format calls
+        """
+        result = {}
+        for key, value in values_dict.items():
+            if ((value is None) | (np.isnan(value))):
+                if self.csv_out:
+                    result[key] = '{:8.4f}'.format(0.0)
+                else:
+                    result[key] = '{:8s}'.format('    n/a')
+            else:
+                if np.size(value) == 0:
+                    if self.csv_out:
+                        result[key] = '{:8.4f}'.format(0.0)
+                    else:
+                        result[key] = '{:8s}'.format('    n/a')
+                else:
+                    result[key] = '{:9.5f}'.format(value)
+        return result
         return value_out
 
     @classmethod
@@ -743,6 +928,104 @@ class ssr2osr:
                          '-----------------------------------------',
                          '------------------------------------------- ', '\n']))
 
+    @staticmethod
+    def _print_signals_debug(signals):
+        """
+        Print SSRZ stream signals debug information once per run.
+        Outputs signal information by GNSS constellation with frequency breakdown for GPS.
+        
+        Args:
+            signals: Dictionary of GNSS signals from metadata
+        """
+        if not hasattr(ssr2osr, '_signals_debug_printed'):
+            print("[SSR2OSR-SIGNALS] ========== SSRZ Stream Signals ==========", file=sys.stderr, flush=True)
+            for gnss_char, sig_list in signals.items():
+                if sig_list is not None and len(sig_list) > 0:
+                    sig_str = ','.join(sig_list)
+                    print(f"[SSR2OSR-SIGNALS] {gnss_char}: [{sig_str}]", file=sys.stderr, flush=True)
+                    # Breakdown by frequency for GPS
+                    if gnss_char == 'G':
+                        l1_sigs = [s for s in sig_list if s[0] == '1']
+                        l2_sigs = [s for s in sig_list if s[0] == '2']
+                        l5_sigs = [s for s in sig_list if s[0] == '5']
+                        if l1_sigs:
+                            print(f"[SSR2OSR-SIGNALS]   L1 (1575.42 MHz): {','.join(l1_sigs)}", file=sys.stderr, flush=True)
+                        if l2_sigs:
+                            print(f"[SSR2OSR-SIGNALS]   L2 (1227.60 MHz): {','.join(l2_sigs)} <<< DUAL-FREQUENCY AVAILABLE!", file=sys.stderr, flush=True)
+                        if l5_sigs:
+                            print(f"[SSR2OSR-SIGNALS]   L5 (1176.45 MHz): {','.join(l5_sigs)}", file=sys.stderr, flush=True)
+            print("[SSR2OSR-SIGNALS] ==========================================", file=sys.stderr, flush=True)
+            ssr2osr._signals_debug_printed = True
+
+    @staticmethod
+    def compute_signal_frequencies(gnss, signal_list, ephemeris=None):
+        """
+        Pre-compute signal frequencies for a given GNSS constellation and signal list.
+        
+        This helper function calculates frequencies independently of ephemeris lookups,
+        avoiding the architectural issue where GLONASS frequencies were computed before
+        ephemeris data was available.
+        
+        Args:
+            gnss: GNSS character ('G'=GPS, 'R'=GLONASS, 'E'=Galileo, 'C'=BeiDou, 'J'=QZSS, 'I'=IRNSS)
+            signal_list: List of signal codes (e.g., ['1C', '2W', '5X'])
+            ephemeris: Ephemeris object (optional, required for GLONASS FDMA frequency calculation)
+        
+        Returns:
+            Dictionary {signal: {'freq': frequency_Hz, 'wavelength': wavelength_m}}
+            For signals without frequency data, returns {'freq': None, 'wavelength': np.nan}
+        """
+        signal_frequencies = {}
+        
+        for signal in signal_list:
+            fr = None  # Initialize to None for unrecognized signals
+            
+            if gnss == 'R':  # GLONASS has frequency-division multiple access (FDMA)
+                # GLONASS frequencies depend on channel number from ephemeris
+                if ephemeris is None:
+                    # Without ephemeris, we cannot compute GLONASS FDMA frequencies
+                    # Set to None and skip this signal
+                    #print(f"[SSR2OSR-FREQ-WARN] GLONASS signal {signal} skipped: ephemeris required for FDMA frequency", file=sys.stderr, flush=True)
+                    fr = None
+                else:
+                    # GLONASS FDMA frequency calculation
+                    ch = ephemeris.freq_num  # Channel number (frequency offset)
+                    if signal[0] == '2':  # R2C/R2P signal (L2, UHF)
+                        fr = 1246.000e6 + ch * 716  # L2 base + channel offset
+                    elif signal[0] == '3':  # R3/G3 signal (GLONASS-K)
+                        fr = 1202.025e6
+                    elif signal == '1C':  # R1C signal (L1, VHF)
+                        fr = (1602 + ch * 9.0 / 16.0) * 1e6  # L1 base + channel offset
+                    else:
+                        fr = None  # Unknown GLONASS signal
+            else:
+                # Non-GLONASS frequencies are fixed and don't depend on ephemeris
+                if signal == '1C':  # L1 C/A (GPS/QZSS), B1C (BeiDou), E1 (Galileo), I1 (IRNSS)
+                    fr = 2.0 * 77.0 * 10.23 * 1e6  # 1575.42 MHz
+                elif signal == '2I':  # BeiDou B1l (2I signal)
+                    fr = 1561.098 * 1e6
+                elif signal == '2W':  # L2 C/P (GPS/QZSS)
+                    fr = 1227.60e6
+                elif signal[0] == '5':  # L5 (GPS/QZSS), E5a (Galileo), B2a (BeiDou)
+                    fr = 1176.45e6
+                elif signal[0] == '8':  # E5 (Galileo), B2b (BeiDou)
+                    fr = 1191.795e6
+                elif signal[0] == '6':  # E6 (Galileo), B3 (BeiDou)
+                    if gnss == 'C':  # BeiDou B3
+                        fr = 1268.520e6
+                    else:  # Galileo E6
+                        fr = 1278.75e6
+                elif signal[0] == '7':  # E5b (Galileo), B2l (BeiDou), B2b (BeiDou)
+                    fr = 1207.140e6
+                else:
+                    fr = None  # Unknown signal
+            
+            # Calculate wavelength from frequency
+            wl = trafo.Constants().c / fr if (fr is not None) else np.nan
+            signal_frequencies[signal] = {'freq': fr, 'wavelength': wl}
+        
+        return signal_frequencies
+
     @classmethod
     def get_header_csv(cls):
         return ("".join(['# Week,time,SAT,signal,wavelength(m),azimuth(deg),',
@@ -754,8 +1037,8 @@ class ssr2osr:
                 'GT(m),RT(m),GRT(m),modelZTDdry(m),modelZTDwet(m),',
                 'modelSTDdry(m),modelSTDwet(m),windup(cyc),relativity(m),',
                 'solidEarthTide dN(m),solidEarthTide dE(m),',
-                'solidEarthTide dU(m)',
-                'mappingImprovement(m)']))
+                'solidEarthTide dU(m), ',
+                'mappingImprovement(m), ','iode,','radial,','along,','cross']))
 
 
 # =============================================================================

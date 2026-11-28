@@ -2853,6 +2853,12 @@ class zmb012:
                         bits2unpack_hr_md_block = unpacked_bits
                         unpacked_bits += bits_md_block
                         continue
+                    elif md.sat_gr is None:
+                        # satellite group metadata not yet available
+                        # skip this block for now
+                        bits2unpack_hr_md_block = unpacked_bits
+                        unpacked_bits += bits_md_block
+                        continue
                     else:
                         n_g_hr = md.sat_gr.sat_md_blk.n_g_hr
                         self.hr_md_block = zmb001(msg, unpacked_bits, n_g_hr,

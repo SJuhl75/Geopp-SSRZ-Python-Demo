@@ -3,18 +3,16 @@
 [![Version](https://img.shields.io/badge/version-2.3-green.svg?style=flat-square)](https://github.com/GeoppGmbH/Geopp-SSRZ-Python-Demo/releases/tag/v2.3)
 [![Reference](https://img.shields.io/badge/reference-SSRZ-blue.svg?style=flat-square)](https://www.geopp.de/SSRZ/)
 
-## Geo++ SSRZ Python Demonstrator Modified for thesis work
+## Geo++ SSRZ Python Demonstrator (modified by Stefan Juhl)
 
 Fork Specifics
 ==================
-This version contain the following changes compared to the source:
-- Expanded signal specific caluclations in the SSI
-- Increase in size of the generated OSR to all signals for 
-	each satellite
-
-This work was done in connection with my master thesis work, any 
-future use of this code is subject to the license under which the 
-original work was created. 
+This is a refork of Sirikam's fork of Geo++ SSRZ Python Demonstrator (https://github.com/Sirikam/Geopp-SSRZ-Python-Demo).
+Additionally to the modifications of Sirikam, the following changes have been made:
+- Added ZM024 SSRZ Leap Second Message decoding support
+- Code cleanups and comments for better understanding, e.g. improved handling of missing/incomplete metadata in various message classes
+- Added streaming capability, using caster.gepos.sapos.de as NTRIP source for real-time SSRZ data
+- Generating ssrz_grid.geojson to be used with geojson.io to visualize the SSRZ grid points submitted
 
 Disclaimer
 ==================
