@@ -139,6 +139,33 @@ Der **Rice-Decoder selbst ist korrekt** (`m = s(2^p q + r)`, q unary, r p Bit,
 
 Werkzeuge: `tools/cmp_grid_tol.py` (GeoJSON + C++-Dump, Toleranzvergleich).
 
+## Feldvergleich Troposphäre (ZM004) – validiert 2026-11-29
+
+Testvektor 2025-04-15, alle 125 ZM004-Frames (Komponente `w` = wet):
+
+| | Wert |
+|---|---|
+| Frames C++ / Python | 124 / 125 (1 CRC-Fehler, C++ verwirft korrekt) |
+| verglichene Frames | **124** |
+| exakte Übereinstimmungen | **124** |
+| max. Abweichung | **0,0** (n, min, max, mean auf 5 Nachkommastellen) |
+
+Beispiele: grid 1 n=13 min=-0,31697 max=-0,03369 mean=-0,17433 m;
+grid 4 n=13 min=-0,26250 max=0,01563 mean=-0,11439 m.
+
+**Dekodierkette:** ZM012 → ZDF005 (2 Bit) → ZMB012 (Schleife aus ZDF020-Tag,
+ZDF003-Typ, ZDF021-Bitlänge) → ZMB004-3 (ZDB044, ZDB060, ZDF107-Maske,
+ZDF076/ZDF043 je Komponente). ZM004 → ZDF050/105/106 → ZDB006 je Komponente →
+ZDB005 je Chain (ZDF315 + ZDF301/ZDF302 + N × ZDB001).
+
+**Wichtige Details:**
+- Metadaten kommen **vor** den Korrekturen im Stream; der erste ZM004 kann
+  noch ohne Metadaten auftreten (wird übersprungen).
+- `ZDB001` liefert bei „-0" `INT64_MIN` als NaN-Ersatz (entspricht `np.nan`).
+- Restbits nach ZM004 sind 0–7 (Byte-Padding), kein Dekodierfehler.
+
+Werkzeug: `/tmp/cmp_tropo.py` (Vergleich der Frame-Statistiken).
+
 
 
 
