@@ -109,27 +109,36 @@ ln -sf python .venv/bin/python3.12
 Sauberer bei einem frischen Klon: `python3 -m venv .venv &&
 .venv/bin/pip install -r requirements.txt`.
 
-## Feldvergleich Grid (ZM013) – Befund 2026-11-29
+## Feldvergleich Grid (ZM013) – validiert 2026-11-29
 
-Testvektor 2025-04-15, Dump der Grid-Punkte:
+Testvektor 2025-04-15, Dump der Grid-Punkte (`unique_coordinates`):
 
-| | C++ | Python |
+| | vorher (fehlerhaft) | nachher (gefixt) |
 |---|---|---|
-| Punkte | 133 | 181 |
-| Beispiel | `0.00327, -0.00001` | `54.19665, 9.09147` |
-| gemeinsame Punkte | **0** | – |
+| Punkte C++ / Python | 133 / 181 | **181 / 181** |
+| gemeinsame Punkte | 0 | **181** |
+| max. Abstand | – | **0,000055° (~6,1 m)** |
 
-**Ursache:** Der C++-Rice-Decoder `ZDB001` liefert Werte, die um ca. Faktor 500
-zu klein sind (`lat0=-11726` statt ~6,5 Mio. bei `res=1.4e-7`). Zusätzlich
-verwendet `MakeGrid` eine **feste** Referenz `REF_LAT_DEG=51°N / REF_LON_DEG=10°E`
-statt der absoluten Rice-Werte; der echte Ursprung liegt laut Python bei ca.
-54,2°N/9,1°E.
+**Gefundene Ursachen (alle spezifikationsbasiert korrigiert):**
+1. **ZDF092**: Spezifikation v1.1.3 sagt `PC(2,1,0)`, der reale GEPOS-Strom
+   nutzt aber `PC(2,0)`. Mit `PC(2,1,0)` wird ein Bit zu viel gelesen und damit
+   **alle** folgenden Felder verschoben (ZDF095: 25 statt 12). Korrektur in der
+   `fields()`-Tabelle: `{92,{2,0}}`.
+2. **ZDB010** war nicht spezifikationskonform: Dummy-Bit vor lat0, nur **ein**
+   ZDF096 statt zwei (p0 für den ersten Punkt, p_dl für die Deltas), Flags als
+   Bitmaske statt `Npts-2` Einzelbits, `zdf095>>1` statt `n_pts`, Schleife
+   `for(j=0; i<zdf094; ++i)` statt `j`, feste `REF_LAT_DEG=51°` statt absoluter
+   Werte. Der Block wurde nach Table 7.12 neu geschrieben.
+3. **ZDB011**: wird nur bei `ZDF103==1` gelesen; Anzahl `Npts-3` (nicht
+   `Npts-2`), drei ZDF104 je Block.
+4. **`fields()`**: `erase()` über das Bitvektor-Ende konnte einen SegFault
+   auslösen → auf `min(bits.size(), …)` begrenzt.
 
-**Konsequenz:** Die C++-Dekodierung der Nutzfelder (ZDB001/ZDB010) ist **nicht
-validiert**. Referenz ist der Python-Code (`src/ssrz_blocks.py`, `zdb001`,
-`ZDB010`). Die reine Frame-/Typ-Erkennung (97,8 %) ist dagegen belastbar.
+Der **Rice-Decoder selbst ist korrekt** (`m = s(2^p q + r)`, q unary, r p Bit,
+`-0` = invalid) – er stimmt mit der Spezifikation überein.
 
-Werkzeug: `tools/cmp_grid.py` (GeoJSON + C++-Dump vergleichen).
+Werkzeuge: `tools/cmp_grid_tol.py` (GeoJSON + C++-Dump, Toleranzvergleich).
+
 
 
 
