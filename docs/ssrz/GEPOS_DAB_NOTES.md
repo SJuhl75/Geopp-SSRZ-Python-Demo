@@ -233,7 +233,23 @@ Signal-Masken (Beispiel): `gnss=0xe400`, Masken `0x00110000(2) 0x30000000(2)
 0x02400000(2) 0x10000000(1)` → 7 Signale über 4 GNSS. Die Phase-Bias-Maske ist
 eine echte Obermenge davon (3/3/3/2).
 
-**Nächster Schritt:** Restbits auflösen. Verdacht: `n_para` in ZDB004 (C++ 54)
+### Restbits – geklärt (2026-11-29)
+
+| | Frame | gelesen | Rest |
+|---|---|---|---|
+| **Python** | 4616 | 2791 | **1825** |
+| **C++** | 4616 | 1760 | **2856** |
+
+**Der Rest ist kein Dekodierfehler:** Auch die Python-Referenz lässt
+**1825 Bit** im ZM002-Frame ungenutzt (DAB-Frame mit fester Länge/Reserve).
+Der verbleibende Unterschied von **1031 Bit** ist eine Folge der
+**62-Bit-Drift** im ZM002-Kopf: C++ liest 154 Bit für ZDF018 (4 GNSS inkl.
+BDS), Python nur 92 Bit (3 GNSS). Dadurch liegt C++ um 62 Bit versetzt und
+interpretiert `ZDF301/302` (Scale-Faktor/Bin-Size) anders – bei gleicher
+Werteanzahl (54/85) ergeben sich dadurch kürzere Rice-Blöcke.
+
+**Konsequenz:** Die Bias-Anzahlen stimmen, die Bitzählung erst nach Klärung
+der GNSS-Liste der LR-Gruppe. Das ist der letzte offene Punkt.
 vs. tatsächliche Signalanzahl – der Referenzsignal-Abzug ist bereits entfernt,
 die Python-Vergleichszahl (418) war durch einen Fehler im Hilfsskript
 (`len*len`) unbrauchbar und muss neu bestimmt werden. Danach sollte `rem` auf

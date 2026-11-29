@@ -1148,6 +1148,7 @@ class CorrLr:
             unpacked_bits = sat_glo_iono_blk.unpacked_bits
         else:
             self.gsi_coeff = []
+        self.unpacked_bits = unpacked_bits
 
     def __str__(self):
         strg = ('{:>4}'.format('Time') + '  {:^5}'.format('Sat') +
