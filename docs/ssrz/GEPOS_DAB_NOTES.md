@@ -205,7 +205,28 @@ mit **PC(2,1,0)** erklären, nicht mit der Spec-Angabe PC(2,0) – dritter
 Kandidat für die Abweichungsliste. C++ wurde auf PC(2,1,0) umgestellt; alle
 bereits validierten Blöcke (Grid 181, ZM004 124, ZM003 121) bleiben unverändert.
 
-### Drift-Lokalisierung (2026-11-29)
+### Bias-Blöcke (ZDB004 / ZDB032) – implementiert 2026-11-29
+
+| Teil | Status |
+|---|---|
+| ZDB020-Signal-Masken (ZDF019, 32 Bit je GNSS) | gespeichert (`sig_masks`) |
+| ZDB022 (Code-Bias-Rice-Block: Maske + ZDF046) | implementiert |
+| ZDB004 (Code-Bias, GNSS × Signal × Satellit) | implementiert, `n_para` = Σ Sat × Signale |
+| ZDB032 (Phase-Bias, ZDF310 + optional ZDF311/ZDF312) | implementiert |
+| **Restbits nach ZM002** | **offen**: ~2850 Bit (kein Padding) |
+
+Live: `clock=31 orbit=93 cb=54 pb=85 rem=2856`.
+
+Signal-Masken (Beispiel): `gnss=0xe400`, Masken `0x00110000(2) 0x30000000(2)
+0x02400000(2) 0x10000000(1)` → 7 Signale über 4 GNSS. Die Phase-Bias-Maske ist
+eine echte Obermenge davon (3/3/3/2).
+
+**Nächster Schritt:** Restbits auflösen. Verdacht: `n_para` in ZDB004 (C++ 54)
+vs. tatsächliche Signalanzahl – der Referenzsignal-Abzug ist bereits entfernt,
+die Python-Vergleichszahl (418) war durch einen Fehler im Hilfsskript
+(`len*len`) unbrauchbar und muss neu bestimmt werden. Danach sollte `rem` auf
+0–7 (Byte-Padding) fallen – das ist der Beweis für die vollständige
+ZM002-Dekodierung.
 
 Eingegrenzt auf **62 Bit = BDS**:
 
