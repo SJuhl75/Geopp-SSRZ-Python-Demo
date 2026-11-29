@@ -213,7 +213,14 @@ bereits validierten Blöcke (Grid 181, ZM004 124, ZM003 121) bleiben unveränder
 | ZDB022 (Code-Bias-Rice-Block: Maske + ZDF046) | implementiert |
 | ZDB004 (Code-Bias, GNSS × Signal × Satellit) | **validiert**: 54 Werte = Python (54) |
 | ZDB032 (Phase-Bias, ZDF310 + optional ZDF311/ZDF312) | **validiert**: 85 Werte = Python (85) |
+| **ZDB003 Velocity** (ZDF067–069, 0.001 mm/s) | **implementiert** (im Teststrom `n_vel = 0`) |
+| **ZDB008 Satellite-dep. Global Iono** | **implementiert** (im Teststrom `iono_flag = 0`) |
 | **Restbits nach ZM002** | **offen**: ~2850 Bit (kein Padding) |
+
+Damit sind **alle sechs** in der Doku genannten ZM002-Blöcke im Decoder
+vorhanden: Clock, Orbit, Velocity, Code-Bias, Phase-Bias und der
+satellitenabhängige globale Iono-Zweig (ZDB060-Werte inkl. int32/float32,
+`compute_order_list`, ZDB023/ZDB024-Ordnungsmasken, ZDB008-Koeffizienten).
 
 Live: `clock=31 orbit=93 cb=54 pb=85 rem=2856`.
 
