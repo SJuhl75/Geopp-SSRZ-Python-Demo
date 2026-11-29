@@ -233,7 +233,38 @@ Signal-Masken (Beispiel): `gnss=0xe400`, Masken `0x00110000(2) 0x30000000(2)
 0x02400000(2) 0x10000000(1)` → 7 Signale über 4 GNSS. Die Phase-Bias-Maske ist
 eine echte Obermenge davon (3/3/3/2).
 
-### DAB-Live-Test (2026-11-29)
+### BKG-NTRIP-Stream (frei zugänglich) – validiert 2026-11-29
+
+```
+URL      : bkg1.positioning-service.net
+Port     : 2101
+SSRZ     : BKG-SSRZ-BRST-DE   (Auth: none)
+Ephemerid: BKG-EPH-DE          (RTCM 3.3: 1019,1020,1042-1046, Auth: none)
+```
+
+Sourcetable bestätigt beide Mountpoints mit `none` (frei). Ein 15-s-Mitschnitt
+liefert 6894 Bytes (SSRZ-Frames `d3 … ff a7`), **inklusive aller Metadaten**.
+
+| Prüfung | C++ | Python |
+|---|---|---|
+| Grid-Punkte | **181** | – |
+| ZMB001 / ZMB002 / ZMB003 / ZMB004 | **alle vorhanden** | – |
+| ZM002 Uhr | **28** | **28** |
+| ZM002 Orbit (3×) | **84** | **84** |
+| ZM002 Code-Bias | **48** | **48** |
+| ZM002 Phase-Bias | **76** | **76** |
+
+Damit ist die ZM002-Dekodierung auf einem **zweiten, unabhängigen Stream**
+(28 Satelliten statt 31, andere Grid-Konstellation) in allen sechs Blöcken
+bestätigt. Der Stream ist die Basis für weitere Live-Tests und für den
+RTCM3-SSR-Encoder (er enthält gleichzeitig `BKG-EPH-DE` für die Ephemeriden).
+
+Mitschnitt-Kommando:
+```
+curl -s -H 'Ntrip-Version: Ntrip/2.0' -H 'User-Agent: NTRIP client' \
+     -o bkg_ssrz.bin --max-time 15 \
+     'http://bkg1.positioning-service.net:2101/BKG-SSRZ-BRST-DE'
+```
 
 Captured über `build/dab-ssrz -H 192.168.178.61 -I 1234 -C 5C -P 'GEPOS' -Z <file>`
 (782 Frames in ~3 min):
