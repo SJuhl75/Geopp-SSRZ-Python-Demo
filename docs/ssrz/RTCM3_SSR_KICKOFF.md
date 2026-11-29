@@ -143,8 +143,28 @@ konsistenten IOD-Fortlauf erzeugen (oder den SSRZ-IOD mappen).
   `2W=-1657 m`; die Anzahl (48) stimmt, die physikalische Skalierung ist noch
   zu prüfen (Verdacht: anderer Bezug/`cb_res`).
 
-**Nächster Einstieg:** RTCM3-Writer (Schritt 3) mit Uhr (Schritt 4) – die
-`g_ssr`-Struktur ist dafür die Schnittstelle.
+### Stand nach Schritt 3–6 (2026-11-29)
+
+- **RTCM3-Writer** (`BitWriter`, `crc24q`, `write_rtcm_frame`) im Decoder.
+- **9 Frames** aus dem BKG-Stream, **alle CRC-valide**:
+  `1058/1057` (GPS), `1064/1063` (GLO), `1241/1240` (GAL), `1253/1252` (BDS)
+  plus `1059` (GPS Code-Bias).
+- **Ende-zu-Ende verifiziert** (RTCM-Frame → Werte → Vergleich mit CSV-Dump):
+  - Uhr: `5:-2.7100 14:6.2100 15:0.0100` = CSV
+  - Orbit: `5:r0.0004/a-0.0252/c0.0028` = CSV (4e-4-Rundung)
+- **Wichtiger Fix:** `ZDF301` = **PC(2,0)** (nicht PC(2,1,0)) – vorher
+  Code-Bias-Werte von `-1657 m`, jetzt `-0.23 m`.
+- **RTKLIB-Besonderheit:** `decode_ssr4` (MT 1060) liest **Orbit+Clock
+  kombiniert**, nicht Phase-Bias – RTKLIB hat keinen RTCM-SSR-Phase-Bias-Pfad.
+  `1060` als PB zu senden würde dort falsch interpretiert.
+
+### Offen
+
+1. **Code-Bias für GLO/GAL/BDS** (RTCM-Signalreihenfolgen `ssr_sig_glo/gal/bds`).
+2. **TOW** aus ZM009 statt `t15 × 900`.
+3. **Phase-Bias** (1060): nur sinnvoll, wenn der Empfänger ihn erwartet – bei
+   RTKLIB aktuell **nicht**.
+4. **RTKLIB-Rückrechnung** über `decode_ssr1/2/3` (Bitlayout-Gegenprobe).
 
 **Erster Test ohne Encoder:** `BKG-EPH-DE` + `BKG-SSRZ-BRST-DE` parallel in
 `rtkrcv` geben (SSRZ wird von RTKLIB **nicht** verstanden – dient nur als
