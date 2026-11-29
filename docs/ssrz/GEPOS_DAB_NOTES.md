@@ -187,14 +187,32 @@ Millimeterbereich, Restbits 0–7 (Byte-Padding).
 **Low-Rate-Kanal ZM002** – dort liegen also die für RTCM3-SSR nötigen
 Orbit/Bias-Werte.
 
+## Low Rate Metadaten (ZMB002) – Struktur validiert 2026-11-29
+
+| Teil | Status |
+|---|---|
+| ZMB002 komplett (ZDF010/055, ZDB019, ZDB030, ZDF044/062/063, ZDB021 Clock, ZDF064-066 + ZDB021 Orbit, ZDF067-069 + ZDB021 Velocity, ZDF070, ZDF045 + ZDB022, Code-/Phase-Bias-Masken, ZDF071-073, ZDF134) | **exakt geparst** – Längenprüfung `used == ZDF021` (618 Bit) ohne Abweichung |
+| ZDB003 Uhr/Orbit in ZM002 | implementiert (31 Uhr, 93 Orbit = 3 × 31) |
+| ZDB003-Werte | **noch nicht validiert** – Bit-Drift vor ZDB003 (offen) |
+
+**Live-Werte aus ZMB002 (Tag 1):** `clk=1`, `c0_res=100` (0,01 m),
+`orb_p=3`, `n_orb=1`, `vel=0`, `cb=1`, Phase-Bias `cr=10, bl=16, ofl=4`
+(→ 10/2^16 ≈ 0,15 mm), `iono=0`.
+
+**Offener Punkt (Drift):** C++ liest in ZDB003 `a=0, b=1` (p=1), Python
+effektiv `a=0, b=7/10/13` (p≈10). Die Python-Werte (`zdf302`) lassen sich nur
+mit **PC(2,1,0)** erklären, nicht mit der Spec-Angabe PC(2,0) – dritter
+Kandidat für die Abweichungsliste. C++ wurde auf PC(2,1,0) umgestellt; alle
+bereits validierten Blöcke (Grid 181, ZM004 124, ZM003 121) bleiben unverändert.
+
+Zusätzlich: `fields()` nutzt jetzt `long long`/`stoll` (Absturzschutz bei
+langen Prefix-Code-Ketten).
+
 ## Nächste Schritte
 
-1. **ZMB002-Rest** (Tabelle 9.8): ZDF044/ZDF062/063 (Uhr C0/C1),
-   ZDF042 + ZDB021 (Clock), ZDF044/ZDF064-066 + ZDF042 + ZDB021 (Orbit),
-   ZDF045/046 + ZDB022 (Code-Bias), Phase-Bias-Definitionen.
-2. **ZM002-Werte**: ZDB003 (Uhr/Orbit) + ZDB004 (Code-Bias) + ZDB032
-   (Phase-Bias), je GNSS/Satellit/Signal.
-3. Danach RTCM3-SSR-Encoder (Richtung A).
+1. Drift vor ZDB003 lokalisieren (Bits nach ZDF018 vergleichen).
+2. ZDB004 (Code-Bias) und ZDB032 (Phase-Bias) implementieren.
+3. Danach RTCM3-SSR-Encoder.
 
 Testvektor 2025-04-15, alle 125 ZM004-Frames (Komponente `w` = wet):
 
