@@ -2,6 +2,10 @@
 
 Stand: 2026-11-29
 
+> **Konsolidierter Decoder-Stand:** `DECODER_STATUS.md`
+> **Start des RTCM3-SSR-Encoders:** `RTCM3_SSR_KICKOFF.md`
+> **Spec-Abweichungen:** `SPEC_DEVIATIONS.md` · **SSR2OBS-Referenz:** `SSR2OBS_REFERENCE.md`
+
 ## Dienst
 
 - **GEPOS®** (BKG), PPP-RTK über DAB+

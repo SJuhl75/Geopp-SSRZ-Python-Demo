@@ -1,0 +1,178 @@
+# RTCM3-SSR-Encoder – Kickoff
+
+**Ziel:** Die mit dem C++-Decoder gewonnenen SSRZ-Korrekturen in
+**RTCM-3-SSR-Nachrichten** gießen, sodass sie in **RTKLIB** (Fork
+`SJuhl75/RTKLIB`, Annäherung an `rtklibexplorer/RTKLIB`) als
+Korrekturdaten nutzbar sind – direkt oder über einen lokalen NTRIP-Caster.
+
+**Vorgänger-Doku:** `docs/ssrz/DECODER_STATUS.md` (Stand des Decoders),
+`SPEC_DEVIATIONS.md`, `SSR2OBS_REFERENCE.md`.
+
+---
+
+## 1. Ausgangslage (was bereits funktioniert)
+
+Der C++-Decoder (`dab-cmdline/example-sj-1/ssrzrcv.cpp`, Branch `ssrzrcv`)
+liefert aus SSRZ:
+
+| Größe | SSRZ-Quelle | Validierung |
+|---|---|---|
+| Satellitenliste | ZM002, ZDF018 | 31 (DAB) / 28 (BKG) – exakt |
+| Uhr (C0/C1) | ZM002 ZDB003, ZM001 ZDB003 | min/max identisch mit Python |
+| Orbit (radial/along/cross) | ZM002 ZDB003 | 3 × N – exakt |
+| Velocity | ZM002 ZDB003 | implementiert (im Stream 0) |
+| Code-Bias | ZM002 ZDB004 (ZDB022/ZDB020) | 54 / 48 – exakt |
+| Phase-Bias | ZM002 ZDB032 (ZDF310–312) | 85 / 76 – exakt |
+| Iono (gridded) | ZM003 ZDB006 | 121/121 Frames |
+| Tropo (gridded) | ZM004 ZDB006 | 124/124 Frames |
+| Grid | ZM013 ZDB010 | 181/181 Punkte, max 6,1 m |
+
+**Auflösungen** (aus ZMB001/ZMB002):
+Uhr `1e-4 m`, Orbit `1e-4 m`, Velocity `1e-6 m/s`, Code-Bias `1e-4 m`,
+Phase-Bias `ZDF071/2^ZDF072` (≈0,15 mm).
+
+**Datenquellen (frei, reproduzierbar):**
+```
+BKG-SSRZ : bkg1.positioning-service.net:2101 / BKG-SSRZ-BRST-DE   (SSRZ)
+BKG-EPH  : bkg1.positioning-service.net:2101 / BKG-EPH-DE        (RTCM 3.3)
+DAB      : rtl_tcp 192.168.178.61:1234, Kanal 5C, Programm "GEPOS"
+```
+
+---
+
+## 2. Zielarchitektur
+
+```
+SSRZ-Frame ──► Decoder (vorhanden) ──► SSR-Datenmodell
+                                          │
+Broadcast-Eph ──► RTCM3-Decoder (RTKLIB: rtcm3.c) ──┤
+                                          ▼
+                              RTCM3-SSR-Encoder (neu)
+                                          │
+                                          ▼
+                        RTCM3-Stream (NTRIP/Seriell/TCP)
+                                          │
+                                          ▼
+                        RTKLIB rtkrcv (SSR-Korrekturen)
+```
+
+Zwei sinnvolle Varianten:
+
+- **A) Direkt in RTKLIB** (`src/rtcm3e.c` erweitern, `ssr_t` → MT 1057ff)
+- **B) Eigenständiger Konverter** (kleines Tool `ssrz2rtcm`) → `str2str`-tauglicher Stream
+
+Empfehlung: **B** zuerst (schnell testbar, kein RTKLIB-Build-Zwang),
+danach optional A.
+
+---
+
+## 3. Datenmodell (Ziel)
+
+RTKLIB nutzt `ssr_t` (`rtklib.h`) mit `ssr_eph_t`, `ssr_clk_t`, `ssr_cbias_t`,
+`ssr_pbias_t`, `ssr_ura_t`, `ssr_vtec_t` usw. Der Encoder muss daraus die
+RTCM-Nachrichten bauen. Für den SSRZ→RTCM-Weg ist ein **Zwischenmodell** sinnvoll:
+
+```c
+typedef struct {
+    gtime_t  t0;            // Epoche (aus ZDF050, 15-min-Raster)
+    int      iod_ssr;       // aus ZDF309 (BE-IOD) bzw. fortlaufend
+    int      n_sat;         // Satelliten der Gruppe
+    struct { int sys; int prn; } sat[MAXSAT];
+    double   clk[MAXSAT];        // m
+    double   orb[MAXSAT][3];     // radial, along, cross [m]
+    double   cb[MAXSAT][MAXSIG]; // m  (Signalreihenfolge aus ZDB020)
+    double   pb[MAXSAT][MAXSIG]; // m  (ZDB032)
+    int      pb_cont[MAXSAT][MAXSIG];
+} ssrz_ssr_t;
+```
+
+**Wichtig:** Aktuell werden Code-/Phase-Bias nur **gezählt**, nicht zugeordnet.
+Für den Encoder ist die **Signal-Zuordnung** (ZDB020/ZDB022-Masken + RINEX-Code
+aus Tabelle 10.3) nachzuziehen.
+
+---
+
+## 4. Mapping SSRZ → RTCM3-SSR
+
+| RTCM-MT (gängig) | Inhalt | SSRZ-Quelle | Anmerkung |
+|---|---|---|---|
+| 1057 / 1240 / 1250 / 1258 | Orbit (radial/along/cross) | ZM002 ZDB003 | SSRZ liefert **RTN**-Komponenten direkt |
+| 1058 / 1241 / 1251 / 1259 | Uhr C0 (+ C1) | ZM002/001 ZDB003 | C1 → Driftterm, ggf. `HR-Clock` |
+| 1059 / 1242 / 1252 / 1260 | Code-Bias | ZM002 ZDB004 | Signal-Maske → RTCM-Signal-ID (Tabelle 10.3) |
+| 1060 / 1243 / 1253 / 1261 | Phase-Bias | ZM002 ZDB032 | inkl. Continuity/Overflow (ZDF312) |
+| URA (1065/1244/1254) | URA | **nicht** in SSRZ (BKG-Stream) | optional aus Ephemeride |
+| HR-Clock (1066/1245/1255) | hochratige Uhr | ZM001 ZDB003 | eigener Kanal |
+
+**Skalierung:** RTCM erwartet Meter (bzw. m/s) als Integer mit definierten
+Skalen. SSRZ liefert bereits physikalische Werte (nach `dx = res · 2^a`) –
+die Umrechnung ist ein reiner Faktor je Nachrichtentyp.
+
+**IOD:** RTCM nutzt `SSR IOD` (4 Bit) und `IOD SSR`-Verkettung. SSRZ liefert
+`ZDF309` (BE-IOD) und die `ZDF005`-Metadaten-IOD; der Encoder muss einen
+konsistenten IOD-Fortlauf erzeugen (oder den SSRZ-IOD mappen).
+
+**Epoche:** `ZDF050` (15-min-Raster) → RTCM `epoch_time` (GPS-Sekunden).
+`BKG-EPH-DE` liefert die passenden Broadcast-Ephemeriden.
+
+---
+
+## 5. Roadmap
+
+| # | Schritt | Ergebnis | Aufwand |
+|---|---|---|---|
+| 1 | **Bias-Zuordnung** im Decoder: `sig_b[gnss][signal][sat]` mit RINEX-Code | nutzbares Datenmodell | mittel |
+| 2 | **Zwischenmodell** `ssrz_ssr_t` + Füllung aus ZM001/ZM002 | entkoppelt von RTCM | klein |
+| 3 | **RTCM3-Writer** (Bit-Stream + CRC24Q) – in RTKLIB vorhanden (`rtcm3.c`) | wiederverwenden | klein |
+| 4 | **MT 1058/1241** (Uhr) zuerst – einfachster Typ, gut prüfbar | erster SSR-Stream | klein |
+| 5 | **MT 1057/1240** (Orbit) | Orbit-Korrekturen | klein |
+| 6 | **MT 1059/1242 + 1060/1243** (Bias) | vollständige SSR | mittel |
+| 7 | **Validierung**: `str2str` → `rtkrcv -p` mit SSR; Vergleich Position gegen VRS/RTK | Nachweis | mittel |
+| 8 | **Integration**: `ssrz2rtcm` als Service oder Erweiterung in `rtklibexplorer`-Fork | produktiv | groß |
+
+**Erster Test ohne Encoder:** `BKG-EPH-DE` + `BKG-SSRZ-BRST-DE` parallel in
+`rtkrcv` geben (SSRZ wird von RTKLIB **nicht** verstanden – dient nur als
+Gegenprobe der Ephemeriden).
+
+---
+
+## 6. Code-Einstiegspunkte
+
+| Thema | Datei / Stelle |
+|---|---|
+| SSRZ-Decoder (C++) | `dab-cmdline/example-sj-1/ssrzrcv.cpp` – `ssrz_listener()`, ZM002-Zweig |
+| Metadaten-Strukturen | ebd. `g_lr_meta`, `g_hr_meta`, `read_zmb002/001()` |
+| Rice/Prefix | ebd. `fields()`, `ZDB001()` |
+| RTCM3-Encoder (RTKLIB) | `src/rtcm3e.c` (`gen_ssr()`, `gen_*_ssr()`) |
+| RTCM3-Reader | `src/rtcm3.c` (`decode_ssr*()`) |
+| SSR-Struktur | `src/rtklib.h` (`ssr_t`, `ssr_eph_t`, `ssr_clk_t`, `ssr_cbias_t`) |
+| Stream-Anbindung | `src/stream.c` (`str2str`) |
+
+**Wiederverwendung:** RTKLIB kann SSR **dekodieren** (`decode_ssr1/2`) – der
+Encoder sollte die **Spiegelbild-Funktionen** in `rtcm3e.c` nutzen
+(`gen_ssr_*`), damit Bit-Layout und Skalen automatisch stimmen.
+
+---
+
+## 7. Konventionen für den neuen Chat
+
+- **Terminal:** `timeout` + `</dev/null`, kein interaktives Kommando,
+  lange Läufe per `nohup` + Polling (siehe Projektregeln).
+- **Build C++:** `g++ -O2 -std=c++20 -I.. -o /tmp/ssrz_file_decode tools/ssrz_file_decode.cpp`
+- **Regression vor jedem Commit:** Grid 181 / ZM004 124 / ZM003 121 /
+  ZM001 52 / ZM002 9 (DAB-Testvektor) – Vergleich mit Python.
+- **Testdaten:** `/tmp/flohoff_20250415.bin` (552 Frames),
+  `/tmp/bkg_ssrz.bin` (28 Sat), Live-Streams siehe Abschnitt 1.
+- **Keine Spekulation:** Spec-Abweichungen sind dokumentiert; im Zweifel
+  gegen die **Python-Referenz** und den **Stream** prüfen, nicht gegen die
+  PDF-Tabelle.
+
+---
+
+## 8. Erfolgskriterien
+
+1. `ssrz2rtcm` erzeugt aus `BKG-SSRZ-BRST-DE` einen RTCM3-Stream, den
+   `rtkrcv` als SSR akzeptiert (`decode_ssr1/2` ohne Fehler).
+2. Die dekodierten Werte stimmen mit dem SSRZ-Original überein
+   (Rückrechnung über `decode_ssr*` → Vergleich mit Python).
+3. Eine RTK-Lösung mit SSR-Korrekturen erreicht cm-Genauigkeit gegen eine
+   bekannte Referenz (z. B. Iffezheim/SAPOS-HEPS).
