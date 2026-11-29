@@ -118,16 +118,33 @@ konsistenten IOD-Fortlauf erzeugen (oder den SSRZ-IOD mappen).
 
 ## 5. Roadmap
 
-| # | Schritt | Ergebnis | Aufwand |
-|---|---|---|---|
-| 1 | **Bias-Zuordnung** im Decoder: `sig_b[gnss][signal][sat]` mit RINEX-Code | nutzbares Datenmodell | mittel |
-| 2 | **Zwischenmodell** `ssrz_ssr_t` + Füllung aus ZM001/ZM002 | entkoppelt von RTCM | klein |
-| 3 | **RTCM3-Writer** (Bit-Stream + CRC24Q) – in RTKLIB vorhanden (`rtcm3.c`) | wiederverwenden | klein |
-| 4 | **MT 1058/1241** (Uhr) zuerst – einfachster Typ, gut prüfbar | erster SSR-Stream | klein |
-| 5 | **MT 1057/1240** (Orbit) | Orbit-Korrekturen | klein |
-| 6 | **MT 1059/1242 + 1060/1243** (Bias) | vollständige SSR | mittel |
-| 7 | **Validierung**: `str2str` → `rtkrcv -p` mit SSR; Vergleich Position gegen VRS/RTK | Nachweis | mittel |
-| 8 | **Integration**: `ssrz2rtcm` als Service oder Erweiterung in `rtklibexplorer`-Fork | produktiv | groß |
+| # | Schritt | Ergebnis | Aufwand | Status |
+|---|---|---|---|---|
+| 1 | **Bias-Zuordnung** im Decoder: `sig_b[gnss][signal][sat]` mit RINEX-Code | nutzbares Datenmodell | mittel | **erledigt** (`g_ssr`, `r3_code`, CSV-Dump) |
+| 2 | **Zwischenmodell** `ssrz_ssr_t` + Füllung aus ZM001/ZM002 | entkoppelt von RTCM | klein | **erledigt** (`g_ssr`) |
+| 3 | **RTCM3-Writer** (Bit-Stream + CRC24Q) – in RTKLIB vorhanden (`rtcm3.c`) | wiederverwenden | klein | offen |
+| 4 | **MT 1058/1241** (Uhr) zuerst – einfachster Typ, gut prüfbar | erster SSR-Stream | klein | offen |
+| 5 | **MT 1057/1240** (Orbit) | Orbit-Korrekturen | klein | offen |
+| 6 | **MT 1059/1242 + 1060/1243** (Bias) | vollständige SSR | mittel | offen |
+| 7 | **Validierung**: `str2str` → `rtkrcv -p` mit SSR; Vergleich Position gegen VRS/RTK | Nachweis | mittel | offen |
+| 8 | **Integration**: `ssrz2rtcm` als Service oder Erweiterung in `rtklibexplorer`-Fork | produktiv | groß | offen |
+
+### Stand nach Schritt 1+2 (2026-11-29)
+
+- **`ssrz_ssr_t g_ssr`** füllt sich aus ZM002: `sys`, `prn`, `clk` (C0),
+  `orb[3]` (radial/along/cross), `cb[32]`/`pb[32]` (Index = Signal-Bit),
+  `pb_cont[32]`, `has_cb`/`has_pb`.
+- **`r3_code[7][32]`** (Tabelle 10.3) + `r3_signal_name(sys, bit)`.
+- **CSV-Dump**: `/tmp/ssr_dump.csv` – pro Satellit eine Zeile:
+  `t15,iod,sys,prn,clk,rad,atr,ctr,"1C=..;5Q=..;","1C=..;"`.
+- **Bitbilanz unverändert** (BKG rem 2170, DAB rem 2856) – die Zuordnung liest
+  exakt dieselben Bits wie die frühere Zählvariante.
+- **Offen bei Skalierung:** Im BKG-Stream erscheinen Code-Bias-Werte wie
+  `2W=-1657 m`; die Anzahl (48) stimmt, die physikalische Skalierung ist noch
+  zu prüfen (Verdacht: anderer Bezug/`cb_res`).
+
+**Nächster Einstieg:** RTCM3-Writer (Schritt 3) mit Uhr (Schritt 4) – die
+`g_ssr`-Struktur ist dafür die Schnittstelle.
 
 **Erster Test ohne Encoder:** `BKG-EPH-DE` + `BKG-SSRZ-BRST-DE` parallel in
 `rtkrcv` geben (SSRZ wird von RTKLIB **nicht** verstanden – dient nur als
