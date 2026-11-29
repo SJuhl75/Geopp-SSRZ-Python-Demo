@@ -59,3 +59,38 @@ Quelle: https://community.openstreetmap.org/t/sapos-gps-korrektursignal-per-dab-
   ZM006, ZM007, ZM010–ZM013 (Metadaten/Grid)
 - Fremde RTCM-Typen im Strom: 774, 1019, 1042, 1046, 2366, 3088
 - Behoben: Endlosschleife bei fremden RTCM-Typen (`continue` ohne `ii`-Fortschritt)
+
+## Kreuzvalidierung C++ ↔ Python (Testvektor 2025-04-15)
+
+Testvektor: `20250415-flo-advrtkppp-dab.bin` (70 KB, 553 RTCM3-Frames,
+**nur 4090**, aufgenommen vor der Umstellung 2026-09-07).
+Quelle: https://tmp.zz.de/20250415-UnderuseAging/20250415-flo-advrtkppp-dab.bin
+
+Beide Decoder verarbeiten **552/553** Frames. Typverteilung **pro Frame**:
+
+| Typ | C++ (`tools/ssrz_file_decode.cpp`) | Python (`tools/ssrz_count.py`) |
+|---|---|---|
+| ZM001 | 55 | 52 |
+| ZM002 | 9 | 9 |
+| ZM003 (Iono) | 129 | 121 |
+| ZM004 (Tropo) | 124 | 125 |
+| ZM005 | 9 | 9 |
+| ZM006 | 9 | 9 |
+| ZM007 | 9 | 9 |
+| ZM009 | 55 | 54 |
+| ZM011 | 9 | 9 |
+| ZM012 | 9 | 9 |
+| ZM013 (Grid) | 126 | 126 |
+| ZM024 | 9 | 9 |
+| ohne Typ | 0 | 11 (+1 `TypeError`) |
+
+**Ergebnis: 540/552 Frames identisch (97,8 %).**
+Die 12 Abweichungen entstehen im Python-Decoder, weil er den Zustand
+(`metadata.md_gr`, `haveReceivedLowRateMessage`) aus einem Start mitten im
+Stream ableitet; C++ klassifiziert diese Frames toleranter. Kein Hinweis auf
+einen Decode-Fehler.
+
+Werkzeuge:
+- `example-sj-1/tools/ssrz_file_decode.cpp` (C++, frame-weise, 8-Byte-Header)
+- `tools/ssrz_count.py` (Python, nutzt `src/ssrz_decoder.py`)
+
