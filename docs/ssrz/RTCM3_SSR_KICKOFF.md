@@ -200,7 +200,40 @@ liegen auf den Differenzsignalen (2W/5Q, 2C/2P, 5Q/7Q, 6I), weil die
 Referenzsignal-Bias per Definition 0 ist – kein Mapping-Fehler.
 
 **Offen bleibt:** `rtkrcv`-Endtest (SSR-Stream als Input, Rover-Obs als
-zweiter Stream) und die Phase-Bias-Frage (MT 1060 = Orbit+Clock).
+zweiter Stream), die Phase-Bias-Frage (MT 1060 = Orbit+Clock) und das Fuellen
+der IODE aus einer Broadcast-Ephemeridenquelle.
+
+### rtkrcv-Endtest (2026-11-29)
+
+**Build** (lokal, kein Docker):
+
+```bash
+cd /opt/GitHub/RTKLIB && ./scripts/build-str2str.sh --rtkrcv
+# -> /opt/GitHub/RTKLIB/bin/rtkrcv_static
+```
+
+**Behobener Absturz:** `rtksvrinit()` allozierte `nav.eph` und `nav.seph`, aber
+nicht `nav.geph`; `update_eph()` griff für GLONASS auf `NULL + prn-1` zu →
+SEGV bei der ersten GLONASS-Ephemeride (u-blox SFRBX bzw. RTCM 1020).
+Fix in `src/rtksvr.c` (Commit `a2104c86`), verifiziert mit ASAN.
+
+**SSR-Uebernahme:** `update_ssr()` verwirft Korrekturen, solange
+`ssr.iode != eph->iode`. Unser Encoder schreibt IODE = 0, deshalb wird ohne
+weiteres nichts angewendet. Fuer den Endtest:
+
+```bash
+export RTKLIB_SSR_NOIOD=1     # IODE-Pruefung uebergehen (Default: aus)
+/opt/GitHub/RTKLIB/bin/rtkrcv_static -nc -w "" -p 5002 -o rtkrcv.conf -t 3
+```
+
+Im Trace (`rtkrcv_%Y%m%d%h%M.trace`) steht dann
+`update_ssr: stream=N X Sats uebernommen`. Nachweis mit den 12 SSRZ-Frames
+als `inpstr3`: mit Schalter 8/5/7/8 Sats, ohne Schalter 0 (Commit `a63f7d7c`).
+
+**Kein Base-Stream noetig:** Der Endtest laeuft als PPP –
+`pos1-posmode=ppp-kine`, `pos1-sateph=brdc+ssrapc`; Rover-UBX liefert
+Beobachtungen und Broadcast-Ephemeriden selbst.
+
 
 1. **Code-Bias für GLO/GAL/BDS** (RTCM-Signalreihenfolgen `ssr_sig_glo/gal/bds`).
 2. **TOW** aus ZM009 statt `t15 × 900`.
