@@ -1372,6 +1372,7 @@ class IonoGrid:
                     self.grid_values[ii][jj] = chain_block.chain
                     self.pred_flag[ii][jj] = chain_block.pred_flag
                     unpacked_bits = chain_block.unpacked_bits
+        self.unpacked_bits = unpacked_bits
 
     def __str__(self):
         strg = ('{:>4}'.format('Time') + '  {:^5}'.format('ID') +

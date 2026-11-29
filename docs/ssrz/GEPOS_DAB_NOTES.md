@@ -139,7 +139,31 @@ Der **Rice-Decoder selbst ist korrekt** (`m = s(2^p q + r)`, q unary, r p Bit,
 
 Werkzeuge: `tools/cmp_grid_tol.py` (GeoJSON + C++-Dump, Toleranzvergleich).
 
-## Feldvergleich Troposphäre (ZM004) – validiert 2026-11-29
+## Gridded Ionosphäre (ZM003) – Stand 2026-11-29
+
+| Teil | Status |
+|---|---|
+| ZMB003-2 (Tag 2: ZDB044, ZDF075, ZDF043) | **validiert** – Längenprüfung `used == ZDF021` exakt, res = 0,001 TECU, p0 = 0 |
+| ZMB003-1 (Tag 1: ZDF010, ZDF055, ZDB019, …) | implementiert (im GEPOS-Strom nicht verwendet) |
+| ZM003-Kopf (ZDF050/105/106, ZDF016) | dekodiert |
+| ZM003-Werteblock (ZDB006 je Satellit × Chain) | **dekodierbar, aber gesperrt** – benötigt die Satellitenliste aus ZM002 |
+
+**Zentrale Erkenntnis (Bit-Bilanz):** Die Anzahl der ZDB006-Blöcke ist **nicht**
+die Summe der `SatBitMask`-Bits aus ZMB011 (das wären 154), sondern die
+**Satellitenliste der gültigen Low-Rate-Nachricht ZM002** (31). Mit 154 Blöcken
+waren die Bits nach 31 Blöcken erschöpft (s=31: 6 Bit, s=32: 0 Bit) und die
+restlichen Blöcke lieferten stillschweigend Nullwerte – `rem=0` war durch die
+Erase-Kappung künstlich. Mit 31 Blöcken endet der Frame exakt (6 Bit
+Byte-Padding).
+
+**Python-Referenz:** `IonoGrid` liest korrekt nur die 31 LR-Satelliten, speichert
+aber `unpacked_bits` nicht (ergänzt). Die GNSS-/Satelliten-Reihenfolge im
+Werteblock folgt der LR-Liste; eine Zuordnung über `SatBitMask` ist falsch
+(Block 0 von Grid 6 entspricht in Python Grid 7 / Satellit 0).
+
+**Nächster Schritt:** ZM002 (Low Rate) dekodieren → `sv_array` (GNSS-weise,
+PRN-aufsteigend) → `g_lr_sv_count`/Satellitenliste setzen → ZM003-Werteblock
+freigeben und gegen Python validieren.
 
 Testvektor 2025-04-15, alle 125 ZM004-Frames (Komponente `w` = wet):
 
