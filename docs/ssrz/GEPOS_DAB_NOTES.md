@@ -170,27 +170,31 @@ nach 31 Blöcken erschöpft – `rem=0` war durch die Erase-Kappung künstlich.
 - ZMB002 selbst wird nur für den Tag ausgewertet und per `ZDF021`-Länge
   übersprungen; die Korrekturwerte (ZDB003/ZDB004/ZDB032) folgen mit ZM001.
 
-## High Rate (ZM001) – Kopf validiert 2026-11-29
+## High Rate (ZM001) – Clock validiert 2026-11-29
 
 | Teil | Status |
 |---|---|
-| ZMH001-1 (ZDF050, ZDF016 mit NG(HR) Bits) | **dekodiert** – `ng_hr = 1`, Gruppenmaske 1 |
-| Satellitenliste | aus **ZM002** (`g_lr_sv_ids`, 31 Satelliten) – korrekt, vor der ersten LR-Nachricht 0 |
-| ZMD001-1 (ZDB003 Uhr C0, ZDB003 Radial) | **offen** – benötigt die ZMB001-Rice-Blockdefinitionen |
+| ZMB001 (ZDF011/055, ZDB019, ZDF044, ZDF060, ZDF042 + ZDB021, Orbit-Teil) | **exakt geparst** (Längenprüfung `used == ZDF021`) |
+| ZDB021 (GNSS-Maske ZDF012 + ZDF043 je Parameter) | implementiert |
+| ZDB003 Uhr C0 | **validiert**: 31 Werte, min/max identisch mit Python |
+| ZDB003 Orbit | im Teststrom **nicht vorhanden** (`ZDF044 = 0`, `orb_p = 0`) |
 
-Beispiel: `ZM001 grp=1 ng_hr=1 n_sat=31 rem=227` – die Restbits sind die
-noch nicht gelesenen ZDB003-Blöcke.
+Beispiele: `values=31 nan=0 min=-0,0049 max=0,0040 m` – Uhr-Korrekturen im
+Millimeterbereich, Restbits 0–7 (Byte-Padding).
+
+**Wichtig:** Der GEPOS-Strom überträgt im High-Rate-Kanal **nur die Uhr**
+(C0). Orbit (radial/along/cross) und die Biases kommen ausschließlich im
+**Low-Rate-Kanal ZM002** – dort liegen also die für RTCM3-SSR nötigen
+Orbit/Bias-Werte.
 
 ## Nächste Schritte
 
-1. **ZMB001** (High Rate Metadata, Tabelle 9.7): ZDF010/055, ZDB019, ZDB030,
-   ZDF044/ZDF062/063, ZDF042 + ZDB021 (Clock), ZDF044/ZDF064-066,
-   ZDF042 + ZDB021 (Orbit), ZDF073/074 (URA/IOD).
-2. **ZDB003** (Compressed Satellite Parameter Block): ZDF301/ZDF302,
-   `p = b + p0`, N × ZDB001 je GNSS/Satellit gemäß Rice-Block-Definition.
-3. **Bias-Blöcke**: ZMB002-Rest → ZDB004 (Code Bias), ZDB032 (Phase Bias).
-4. Danach sind Orbit/Uhr/Bias als RTCM3-SSR weitergebbar (Richtung A) bzw.
-   für VRS nutzbar (Richtung B).
+1. **ZMB002-Rest** (Tabelle 9.8): ZDF044/ZDF062/063 (Uhr C0/C1),
+   ZDF042 + ZDB021 (Clock), ZDF044/ZDF064-066 + ZDF042 + ZDB021 (Orbit),
+   ZDF045/046 + ZDB022 (Code-Bias), Phase-Bias-Definitionen.
+2. **ZM002-Werte**: ZDB003 (Uhr/Orbit) + ZDB004 (Code-Bias) + ZDB032
+   (Phase-Bias), je GNSS/Satellit/Signal.
+3. Danach RTCM3-SSR-Encoder (Richtung A).
 
 Testvektor 2025-04-15, alle 125 ZM004-Frames (Komponente `w` = wet):
 
