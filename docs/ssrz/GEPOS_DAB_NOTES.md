@@ -109,4 +109,27 @@ ln -sf python .venv/bin/python3.12
 Sauberer bei einem frischen Klon: `python3 -m venv .venv &&
 .venv/bin/pip install -r requirements.txt`.
 
+## Feldvergleich Grid (ZM013) – Befund 2026-11-29
+
+Testvektor 2025-04-15, Dump der Grid-Punkte:
+
+| | C++ | Python |
+|---|---|---|
+| Punkte | 133 | 181 |
+| Beispiel | `0.00327, -0.00001` | `54.19665, 9.09147` |
+| gemeinsame Punkte | **0** | – |
+
+**Ursache:** Der C++-Rice-Decoder `ZDB001` liefert Werte, die um ca. Faktor 500
+zu klein sind (`lat0=-11726` statt ~6,5 Mio. bei `res=1.4e-7`). Zusätzlich
+verwendet `MakeGrid` eine **feste** Referenz `REF_LAT_DEG=51°N / REF_LON_DEG=10°E`
+statt der absoluten Rice-Werte; der echte Ursprung liegt laut Python bei ca.
+54,2°N/9,1°E.
+
+**Konsequenz:** Die C++-Dekodierung der Nutzfelder (ZDB001/ZDB010) ist **nicht
+validiert**. Referenz ist der Python-Code (`src/ssrz_blocks.py`, `zdb001`,
+`ZDB010`). Die reine Frame-/Typ-Erkennung (97,8 %) ist dagegen belastbar.
+
+Werkzeug: `tools/cmp_grid.py` (GeoJSON + C++-Dump vergleichen).
+
+
 
