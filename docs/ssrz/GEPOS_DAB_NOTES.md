@@ -233,7 +233,26 @@ Signal-Masken (Beispiel): `gnss=0xe400`, Masken `0x00110000(2) 0x30000000(2)
 0x02400000(2) 0x10000000(1)` → 7 Signale über 4 GNSS. Die Phase-Bias-Maske ist
 eine echte Obermenge davon (3/3/3/2).
 
-### Restbits – geklärt (2026-11-29)
+### DAB-Live-Test (2026-11-29)
+
+Captured über `build/dab-ssrz -H 192.168.178.61 -I 1234 -C 5C -P 'GEPOS' -Z <file>`
+(782 Frames in ~3 min):
+
+| Prüfung | Ergebnis |
+|---|---|
+| C++ `ssrz_file_decode` auf dem Dump | 167 Grid-Punkte |
+| Python `ssrz_count.py` auf dem Dump | läuft, 41 dekodierbare Frames |
+| ZM013 | 52× im Log |
+| ZM004 / ZM003 / ZM001 | 43 / 24 / 15 |
+| ZM012 (Metadaten) | **0** im 3-min-Fenster (kommt nur alle ~15 min) |
+
+**Wichtiger Live-Befund:** Im Live-Log erscheint `zdf302=8` – das bestätigt die
+Umstellung von `ZDF302` auf **PC(2,1,0)** (Python liefert 7/10/13, Spec sagt
+PC(2,0) mit max. 3). Damit ist die Spec-Abweichung **live** verifiziert.
+
+Einzelne Live-Frames (z. B. Grid 13) zeigen `-11 bits remaining` und
+`zdf096a=-1`: dort passt die ZDB010-Dekodierung noch nicht – vermutlich eine
+Grid-Variante, die im Testdatensatz nicht vorkam (eigener offener Punkt).
 
 **Wichtig:** `len(unpacked_bits)` in Python zählt **String-Zeichen**, nicht Bits
 (`'u10'` = 3 Zeichen für 10 Bits, `'u1'` = 2). Der scheinbare 66-Bit-Drift im
