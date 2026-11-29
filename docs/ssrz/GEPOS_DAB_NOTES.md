@@ -94,3 +94,19 @@ Werkzeuge:
 - `example-sj-1/tools/ssrz_file_decode.cpp` (C++, frame-weise, 8-Byte-Header)
 - `tools/ssrz_count.py` (Python, nutzt `src/ssrz_decoder.py`)
 
+### Python-venv
+
+Das venv war nach dem Umzug defekt (Symlink `.venv/bin/python -> /bin/python`,
+existiert unter Ubuntu nicht). Reparatur:
+
+```bash
+ln -sf /usr/bin/python3.12 .venv/bin/python
+ln -sf python .venv/bin/python3
+ln -sf python .venv/bin/python3.12
+.venv/bin/python -c 'import numpy; print(numpy.__version__)'
+```
+
+Sauberer bei einem frischen Klon: `python3 -m venv .venv &&
+.venv/bin/pip install -r requirements.txt`.
+
+
