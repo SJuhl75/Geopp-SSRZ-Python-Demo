@@ -158,7 +158,27 @@ konsistenten IOD-Fortlauf erzeugen (oder den SSRZ-IOD mappen).
   kombiniert**, nicht Phase-Bias – RTKLIB hat keinen RTCM-SSR-Phase-Bias-Pfad.
   `1060` als PB zu senden würde dort falsch interpretiert.
 
-### Offen
+### TOW (2026-11-29)
+
+`g_gps_tow` wird aus **ZM009 ZDF052** gesetzt und von `ssr_tow()` verwendet
+(Fallback `t15 × 900`). Verifiziert: RTCM-Frame 0 enthält `TOW = 34050` –
+exakt der Wert aus `ZM009 ZDF052=34050`.
+
+### RTKLIB-Rückrechnung – offen (nächster Chat)
+
+Die Python-Gegenprobe ist erfolgt (Uhr `5:-2.7100 14:6.2100 15:0.0100`,
+Orbit `5:r0.0004/a-0.0252/c0.0028` – jeweils identisch mit dem CSV-Dump).
+Die **RTKLIB-eigene** Gegenprobe steht noch aus:
+
+1. **Variante A (empfohlen): kleines C-Tool** `tools/ssr_dec_test.c`, das
+   `rtcm3.c` + `rtkcmn.c` linkt, `init_rtcm()`/`input_rtcm3()` auf
+   `/tmp/ssr_rtcm.bin` anwendet und `ssr[].dclk/deph/icbias` ausgibt.
+   Erwartete Abhängigkeiten: `rtklib.h`, `rtkcmn.c`, ggf. `ephemeris.c`.
+2. **Variante B: `rtkrcv`** mit Konfig (SSR-Stream als Input, Rover/Obs als
+   zweiten Stream) – aufwendiger, aber realistischer Endtest.
+
+**Bekannte RTKLIB-Besonderheit:** `decode_ssr4` (MT 1060) ist **Orbit+Clock
+kombiniert**, nicht Phase-Bias – beim Test nicht als PB interpretieren.
 
 1. **Code-Bias für GLO/GAL/BDS** (RTCM-Signalreihenfolgen `ssr_sig_glo/gal/bds`).
 2. **TOW** aus ZM009 statt `t15 × 900`.
