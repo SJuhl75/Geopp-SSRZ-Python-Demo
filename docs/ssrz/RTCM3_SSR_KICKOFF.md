@@ -164,21 +164,43 @@ konsistenten IOD-Fortlauf erzeugen (oder den SSRZ-IOD mappen).
 (Fallback `t15 × 900`). Verifiziert: RTCM-Frame 0 enthält `TOW = 34050` –
 exakt der Wert aus `ZM009 ZDF052=34050`.
 
-### RTKLIB-Rückrechnung – offen (nächster Chat)
+### RTKLIB-Rückrechnung – erledigt (2026-11-29)
 
-Die Python-Gegenprobe ist erfolgt (Uhr `5:-2.7100 14:6.2100 15:0.0100`,
-Orbit `5:r0.0004/a-0.0252/c0.0028` – jeweils identisch mit dem CSV-Dump).
-Die **RTKLIB-eigene** Gegenprobe steht noch aus:
+`tools/ssr_dec_test.c` liest die Frames mit `input_rtcm3f()` und den
+RTKLIB-eigenen Decodern (`decode_ssr1/2/3`). Ergebnis: **12/12 Nachrichten**
+dekodiert, Satelliten und Werte stimmen mit dem SSRZ-Dump überein.
 
-1. **Variante A (empfohlen): kleines C-Tool** `tools/ssr_dec_test.c`, das
-   `rtcm3.c` + `rtkcmn.c` linkt, `init_rtcm()`/`input_rtcm3()` auf
-   `/tmp/ssr_rtcm.bin` anwendet und `ssr[].dclk/deph/icbias` ausgibt.
-   Erwartete Abhängigkeiten: `rtklib.h`, `rtkcmn.c`, ggf. `ephemeris.c`.
-2. **Variante B: `rtkrcv`** mit Konfig (SSR-Stream als Input, Rover/Obs als
-   zweiten Stream) – aufwendiger, aber realistischer Endtest.
+| Frame | System | Sats | RTKLIB | CSV-Dump |
+|---|---|---|---|---|
+| 1058 | GPS | 8 | G05 −2.7100 | −2.7100 |
+| 1057 | GPS | 8 | G05 0.0004/−0.0252/0.0028 | identisch |
+| 1064 | GLO | 5 | R03 8.0300 | 8.0300 |
+| 1063 | GLO | 5 | R03 0.0000/−0.0196/−0.0008 | identisch |
+| 1241 | GAL | 7 | E29 15.3300 | 15.3300 |
+| 1240 | GAL | 7 | E29 −0.0008/0.0482/0.0000 | identisch |
+| 1259 | BDS | 8 | C26 −25.8800 | −25.8800 |
+| 1258 | BDS | 8 | C26 0.0000/−0.0204/0.0004 | identisch |
+| 1059/1065/1242/1260 | — | 8/5/7/8 | z. B. G05[2W] −0.23 | plausibel |
 
-**Bekannte RTKLIB-Besonderheit:** `decode_ssr4` (MT 1060) ist **Orbit+Clock
-kombiniert**, nicht Phase-Bias – beim Test nicht als PB interpretieren.
+Drei dabei gefundene und behobene Fehler:
+
+1. **BDS-Nachrichtennummern** waren 1252/1253/1254 – das sind **SBAS** →
+   jetzt **1258/1259/1260**.
+2. **GLONASS-Epoche** ist ein 17-bit `tod` in GLONASS-Zeit, kein 20-bit TOW →
+   `put_ssr_epoch()` rechnet `tod = (TOW + 10800 − 18) mod 86400`.
+3. **Test-Build** braucht `-DENAGLO -DENAGAL -DENACMP -DENAQZS`, sonst sind
+   `NSATGLO/NSATGAL/NSATCMP` = 0 und `satno()` liefert 0 (sieht wie ein
+   Frame-Fehler aus, ist aber ein Compile-Flag).
+
+Die Build-Zeile steht im Header von `tools/ssr_dec_test.c`.
+
+Signal-IDs geprüft: die 5-bit Modi in 1059/1065/1242/1260 entsprechen RTKLIBs
+`ssr_sig_*`-Tabellen (GPS-Index 11 = L2W, BDS-Index 3 = L6I usw.). Die Biases
+liegen auf den Differenzsignalen (2W/5Q, 2C/2P, 5Q/7Q, 6I), weil die
+Referenzsignal-Bias per Definition 0 ist – kein Mapping-Fehler.
+
+**Offen bleibt:** `rtkrcv`-Endtest (SSR-Stream als Input, Rover-Obs als
+zweiter Stream) und die Phase-Bias-Frage (MT 1060 = Orbit+Clock).
 
 1. **Code-Bias für GLO/GAL/BDS** (RTCM-Signalreihenfolgen `ssr_sig_glo/gal/bds`).
 2. **TOW** aus ZM009 statt `t15 × 900`.
