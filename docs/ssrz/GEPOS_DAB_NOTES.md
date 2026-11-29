@@ -205,6 +205,23 @@ mit **PC(2,1,0)** erklären, nicht mit der Spec-Angabe PC(2,0) – dritter
 Kandidat für die Abweichungsliste. C++ wurde auf PC(2,1,0) umgestellt; alle
 bereits validierten Blöcke (Grid 181, ZM004 124, ZM003 121) bleiben unverändert.
 
+### Drift-Lokalisierung (2026-11-29)
+
+Eingegrenzt auf **62 Bit = BDS**:
+
+| Stelle | C++ | Python |
+|---|---|---|
+| GNSS der LR-Gruppe | **4** (G,R,E,C) → ZDF018 = 32+24+36+**62** = 154 Bit | **3** (G,R,E) → 92 Bit |
+| ZDB003-Start (kumuliert) | 480 Bit | 414 Bit |
+| Differenz | **62 Bit** (BDS-Kanal) | – |
+
+Bereits behoben: **ZDF309** (BE-IOD, 10 Bit pro Satellit = 310 Bit) fehlte
+komplett und erklärte 244 der ursprünglich 306 Bit. Die verbleibenden 62 Bit
+stammen aus der **GNSS-Liste der Gruppe**: der C++-Code hat inzwischen
+`g_lr_groups` (eine `NavSysInfo_t` pro ZDB017), nutzt aber noch alle vier
+GNSS. Zu klären ist, warum die Python-Referenz für dieselbe Gruppe nur
+G,R,E führt (vermutlich `ZDB017`-LIST-Modus/ZDF015-Auswertung).
+
 Zusätzlich: `fields()` nutzt jetzt `long long`/`stoll` (Absturzschutz bei
 langen Prefix-Code-Ketten).
 
