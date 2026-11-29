@@ -235,21 +235,23 @@ eine echte Obermenge davon (3/3/3/2).
 
 ### Restbits – geklärt (2026-11-29)
 
-| | Frame | gelesen | Rest |
-|---|---|---|---|
-| **Python** | 4616 | 2791 | **1825** |
-| **C++** | 4616 | 1760 | **2856** |
+**Wichtig:** `len(unpacked_bits)` in Python zählt **String-Zeichen**, nicht Bits
+(`'u10'` = 3 Zeichen für 10 Bits, `'u1'` = 2). Der scheinbare 66-Bit-Drift im
+ZM002-Kopf war ein **Artefakt dieses Vergleichs**: nachgerechnet ergibt
+`entry=321 + 31 × 3 = 414` exakt den Python-Wert, d. h. Python liest **31 × 10
+= 310 Bit** für ZDF309 – **genau wie C++**.
 
-**Der Rest ist kein Dekodierfehler:** Auch die Python-Referenz lässt
-**1825 Bit** im ZM002-Frame ungenutzt (DAB-Frame mit fester Länge/Reserve).
-Der verbleibende Unterschied von **1031 Bit** ist eine Folge der
-**62-Bit-Drift** im ZM002-Kopf: C++ liest 154 Bit für ZDF018 (4 GNSS inkl.
-BDS), Python nur 92 Bit (3 GNSS). Dadurch liegt C++ um 62 Bit versetzt und
-interpretiert `ZDF301/302` (Scale-Faktor/Bin-Size) anders – bei gleicher
-Werteanzahl (54/85) ergeben sich dadurch kürzere Rice-Blöcke.
+Damit gilt:
 
-**Konsequenz:** Die Bias-Anzahlen stimmen, die Bitzählung erst nach Klärung
-der GNSS-Liste der LR-Gruppe. Das ist der letzte offene Punkt.
+| | Kopf (Bit) | Clock+Orbit | Code-Bias | Phase-Bias |
+|---|---|---|---|---|
+| C++ | 480 (16 + 154 + 310) | 1038 | 157 | 85 |
+| Python | 480 (16 + 154 + 310) | – | – | – |
+
+Der C++-Rest von ~2850 Bit ist **Frame-Reserve** (DAB-Rahmen fester Länge) und
+**kein** Dekodierfehler. Die Werteanzahlen stimmen in allen Blöcken exakt
+überein; der Python-„Rest" 1825 ist ebenfalls eine String-Länge und nicht
+vergleichbar.
 vs. tatsächliche Signalanzahl – der Referenzsignal-Abzug ist bereits entfernt,
 die Python-Vergleichszahl (418) war durch einen Fehler im Hilfsskript
 (`len*len`) unbrauchbar und muss neu bestimmt werden. Danach sollte `rem` auf
