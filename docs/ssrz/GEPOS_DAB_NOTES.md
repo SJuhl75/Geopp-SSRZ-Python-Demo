@@ -139,31 +139,58 @@ Der **Rice-Decoder selbst ist korrekt** (`m = s(2^p q + r)`, q unary, r p Bit,
 
 Werkzeuge: `tools/cmp_grid_tol.py` (GeoJSON + C++-Dump, Toleranzvergleich).
 
-## Gridded Ionosphäre (ZM003) – Stand 2026-11-29
+## Gridded Ionosphäre (ZM003) – validiert 2026-11-29
 
 | Teil | Status |
 |---|---|
-| ZMB003-2 (Tag 2: ZDB044, ZDF075, ZDF043) | **validiert** – Längenprüfung `used == ZDF021` exakt, res = 0,001 TECU, p0 = 0 |
-| ZMB003-1 (Tag 1: ZDF010, ZDF055, ZDB019, …) | implementiert (im GEPOS-Strom nicht verwendet) |
-| ZM003-Kopf (ZDF050/105/106, ZDF016) | dekodiert |
-| ZM003-Werteblock (ZDB006 je Satellit × Chain) | **dekodierbar, aber gesperrt** – benötigt die Satellitenliste aus ZM002 |
+| ZMB003-2 (Tag 2: ZDB044, ZDF075, ZDF043) | **validiert** – Längenprüfung exakt, res = 0,001 TECU, p0 = 0 |
+| ZMB003-1 (Tag 1) | implementiert (im GEPOS-Strom nicht verwendet) |
+| ZM002-Kopf (ZDF050/005/006/016/018) | **validiert** – `n_sat = 31` |
+| ZM003-Werteblock (ZDB006 je Satellit × Chain) | **validiert** |
 
-**Zentrale Erkenntnis (Bit-Bilanz):** Die Anzahl der ZDB006-Blöcke ist **nicht**
-die Summe der `SatBitMask`-Bits aus ZMB011 (das wären 154), sondern die
-**Satellitenliste der gültigen Low-Rate-Nachricht ZM002** (31). Mit 154 Blöcken
-waren die Bits nach 31 Blöcken erschöpft (s=31: 6 Bit, s=32: 0 Bit) und die
-restlichen Blöcke lieferten stillschweigend Nullwerte – `rem=0` war durch die
-Erase-Kappung künstlich. Mit 31 Blöcken endet der Frame exakt (6 Bit
-Byte-Padding).
+**Vergleich C++ vs. Python:** 121 von 121 ZM003-Frames identisch in
+`n_sat` (31), Anzahl Werte, NaN-Anzahl, min und max – max. Abweichung **0,0**.
+Restbits je Frame 0–7 (Byte-Padding).
 
-**Python-Referenz:** `IonoGrid` liest korrekt nur die 31 LR-Satelliten, speichert
-aber `unpacked_bits` nicht (ergänzt). Die GNSS-/Satelliten-Reihenfolge im
-Werteblock folgt der LR-Liste; eine Zuordnung über `SatBitMask` ist falsch
-(Block 0 von Grid 6 entspricht in Python Grid 7 / Satellit 0).
+Beispiele: Grid 6 `n=403 nan=117 min=-0,1000 max=0,1270 TECU`;
+Grid 7 `n=465 nan=75 min=-0,1490 max=0,1100`; Grid 11 `n=341 nan=88
+min=-0,2890 max=0,2610`.
 
-**Nächster Schritt:** ZM002 (Low Rate) dekodieren → `sv_array` (GNSS-weise,
-PRN-aufsteigend) → `g_lr_sv_count`/Satellitenliste setzen → ZM003-Werteblock
-freigeben und gegen Python validieren.
+**Zentrale Erkenntnis (Bit-Bilanz):** Die Anzahl der ZDB006-Blöcke ist die
+**Satellitenliste aus ZM002** (ZDF018), nicht die Summe der
+`SatBitMask`-Bits aus ZMB011 (das wären 154). Mit 154 Blöcken waren die Bits
+nach 31 Blöcken erschöpft – `rem=0` war durch die Erase-Kappung künstlich.
+
+**ZM002-Kopf (implementiert):**
+- `ZDF050` steht **vor** ZDF005/006 bei ZMB002-**Tag 2**, **danach** bei Tag 1
+  (Tabelle 8.3). Der GEPOS-Strom nutzt Tag 1.
+- `ZDF005` = 2 Bit (u2), `ZDF006` = 1 Bit.
+- `ZDF016` = NG(LR) Bits (aus `NavSysLow.numGroups`), `ZDF018` = je GNSS
+  `maxSatID` Bits (Bit 0 = PRN 1) → `g_lr_sv_ids` (31 Satelliten).
+- ZMB002 selbst wird nur für den Tag ausgewertet und per `ZDF021`-Länge
+  übersprungen; die Korrekturwerte (ZDB003/ZDB004/ZDB032) folgen mit ZM001.
+
+## High Rate (ZM001) – Kopf validiert 2026-11-29
+
+| Teil | Status |
+|---|---|
+| ZMH001-1 (ZDF050, ZDF016 mit NG(HR) Bits) | **dekodiert** – `ng_hr = 1`, Gruppenmaske 1 |
+| Satellitenliste | aus **ZM002** (`g_lr_sv_ids`, 31 Satelliten) – korrekt, vor der ersten LR-Nachricht 0 |
+| ZMD001-1 (ZDB003 Uhr C0, ZDB003 Radial) | **offen** – benötigt die ZMB001-Rice-Blockdefinitionen |
+
+Beispiel: `ZM001 grp=1 ng_hr=1 n_sat=31 rem=227` – die Restbits sind die
+noch nicht gelesenen ZDB003-Blöcke.
+
+## Nächste Schritte
+
+1. **ZMB001** (High Rate Metadata, Tabelle 9.7): ZDF010/055, ZDB019, ZDB030,
+   ZDF044/ZDF062/063, ZDF042 + ZDB021 (Clock), ZDF044/ZDF064-066,
+   ZDF042 + ZDB021 (Orbit), ZDF073/074 (URA/IOD).
+2. **ZDB003** (Compressed Satellite Parameter Block): ZDF301/ZDF302,
+   `p = b + p0`, N × ZDB001 je GNSS/Satellit gemäß Rice-Block-Definition.
+3. **Bias-Blöcke**: ZMB002-Rest → ZDB004 (Code Bias), ZDB032 (Phase Bias).
+4. Danach sind Orbit/Uhr/Bias als RTCM3-SSR weitergebbar (Richtung A) bzw.
+   für VRS nutzbar (Richtung B).
 
 Testvektor 2025-04-15, alle 125 ZM004-Frames (Komponente `w` = wet):
 
